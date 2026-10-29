@@ -7,7 +7,25 @@ and documentation for token-based authentication.
 """
 
 from djoser.views import TokenDestroyView as DjoserTokenDestroyView
+from djoser.views import UserViewSet
 from drf_spectacular.utils import OpenApiResponse, extend_schema, extend_schema_view
+
+
+class AccountViewSet(UserViewSet):
+    """Djoser's ``UserViewSet`` without the actions this API doesn't offer.
+
+    A router skips an action whose attribute is ``None``, so these routes
+    aren't registered at all and drop out of the OpenAPI schema with them.
+    Activation emails are off (accounts are active on signup), usernames
+    can't be changed, and users aren't listable.
+    """
+
+    list = None
+    activation = None
+    resend_activation = None
+    set_username = None
+    reset_username = None
+    reset_username_confirm = None
 
 
 @extend_schema_view(

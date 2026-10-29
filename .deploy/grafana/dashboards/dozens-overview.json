@@ -31,7 +31,7 @@
       },
       "id": 100,
       "panels": [],
-      "title": "Overview",
+      "title": "Overview — Is the API Healthy Right Now?",
       "type": "row"
     },
     {
@@ -98,7 +98,7 @@
           "refId": "A"
         }
       ],
-      "title": "Scrape Targets Up",
+      "title": "Monitoring Targets Reachable (1 = up, 0 = down)",
       "type": "stat"
     },
     {
@@ -157,7 +157,7 @@
           "refId": "A"
         }
       ],
-      "title": "API Request Rate",
+      "title": "API Throughput — Requests per Second (5m avg)",
       "type": "stat"
     },
     {
@@ -224,7 +224,7 @@
           "refId": "A"
         }
       ],
-      "title": "API Error Rate (5xx)",
+      "title": "API Server Error Rate — % of Responses that are 5xx",
       "type": "stat"
     },
     {
@@ -291,7 +291,7 @@
           "refId": "A"
         }
       ],
-      "title": "API p95 Latency",
+      "title": "API Response Time — 95th Percentile (5m)",
       "type": "stat"
     },
     {
@@ -358,7 +358,7 @@
           "refId": "A"
         }
       ],
-      "title": "Cache Hit Ratio",
+      "title": "Django Cache Hit Ratio — All Aliases (5m)",
       "type": "gauge"
     },
     {
@@ -371,7 +371,7 @@
       },
       "id": 200,
       "panels": [],
-      "title": "Traefik",
+      "title": "Edge Proxy (Traefik)",
       "type": "row"
     },
     {
@@ -435,7 +435,7 @@
           "refId": "A"
         }
       ],
-      "title": "Traefik — Requests/sec by Entrypoint",
+      "title": "Incoming Requests per Second by Entrypoint (HTTP/HTTPS)",
       "type": "timeseries"
     },
     {
@@ -553,7 +553,7 @@
           "refId": "A"
         }
       ],
-      "title": "Traefik — Response Codes",
+      "title": "Responses per Second by HTTP Status Code (All Services)",
       "type": "timeseries"
     },
     {
@@ -629,7 +629,7 @@
           "refId": "C"
         }
       ],
-      "title": "Traefik — Service Latency (p50 / p95 / p99)",
+      "title": "Proxy Latency per Backend Service — p50 / p95 / p99",
       "type": "timeseries"
     },
     {
@@ -696,7 +696,7 @@
           "refId": "A"
         }
       ],
-      "title": "Traefik — TLS Certificate Expiry",
+      "title": "Days Until TLS Certificate Expires (per Domain)",
       "type": "stat"
     },
     {
@@ -751,7 +751,7 @@
           "refId": "A"
         }
       ],
-      "title": "Traefik — Open Connections",
+      "title": "Open Client Connections by Entrypoint",
       "type": "timeseries"
     },
     {
@@ -764,7 +764,7 @@
       },
       "id": 300,
       "panels": [],
-      "title": "Django API",
+      "title": "Django API — HTTP Traffic",
       "type": "row"
     },
     {
@@ -819,7 +819,7 @@
           "refId": "A"
         }
       ],
-      "title": "Django — Requests/sec by Method",
+      "title": "Requests per Second by HTTP Method",
       "type": "timeseries"
     },
     {
@@ -875,7 +875,7 @@
           "refId": "A"
         }
       ],
-      "title": "Django — Response Codes",
+      "title": "Responses per Second by HTTP Status Code",
       "type": "timeseries"
     },
     {
@@ -951,7 +951,7 @@
           "refId": "C"
         }
       ],
-      "title": "Django — Per-View Latency (p50 / p95 / p99)",
+      "title": "Response Time by Django View — p50 / p95 / p99",
       "type": "timeseries"
     },
     {
@@ -1006,7 +1006,7 @@
           "refId": "A"
         }
       ],
-      "title": "Django — Requests by Transport",
+      "title": "Requests per Second by Transport (HTTP vs HTTPS)",
       "type": "timeseries"
     },
     {
@@ -1065,7 +1065,7 @@
           "refId": "A"
         }
       ],
-      "title": "Django — AJAX Request Share",
+      "title": "Share of Requests Made via AJAX (%)",
       "type": "stat"
     },
     {
@@ -1132,7 +1132,7 @@
           "refId": "A"
         }
       ],
-      "title": "Django — Unmeasured-Latency Requests",
+      "title": "Requests Missing Latency Data (per second)",
       "type": "stat"
     },
     {
@@ -1207,7 +1207,7 @@
           "refId": "C"
         }
       ],
-      "title": "Django — Model Write Rate",
+      "title": "Database Writes per Second by Model (Insert / Update / Delete)",
       "type": "timeseries"
     },
     {
@@ -1274,7 +1274,7 @@
           "refId": "B"
         }
       ],
-      "title": "Django — Response Body Size (p95 / p99)",
+      "title": "Response Payload Size — p95 / p99",
       "type": "timeseries"
     },
     {
@@ -1287,7 +1287,7 @@
       },
       "id": 400,
       "panels": [],
-      "title": "Random Insult Endpoint",
+      "title": "Random Insult Endpoint (/insults/random/)",
       "type": "row"
     },
     {
@@ -1342,7 +1342,7 @@
           "refId": "A"
         }
       ],
-      "title": "Random Insult — Request Rate",
+      "title": "Random Insult Requests per Second by Outcome & Filters Used",
       "type": "timeseries"
     },
     {
@@ -1403,7 +1403,7 @@
           "refId": "A"
         }
       ],
-      "title": "Random Insult — p95 Stage Duration",
+      "title": "Random Insult — Time Spent per Processing Stage (p95)",
       "type": "timeseries"
     },
     {
@@ -1470,7 +1470,7 @@
           "refId": "A"
         }
       ],
-      "title": "SQL Queries per Request",
+      "title": "Random Insult — Average SQL Queries per Request",
       "type": "stat"
     },
     {
@@ -1533,7 +1533,7 @@
           "refId": "A"
         }
       ],
-      "title": "Empty Queryset Rate",
+      "title": "Random Insult — Requests with No Matching Insults (per second)",
       "type": "stat"
     },
     {
@@ -1546,7 +1546,7 @@
       },
       "id": 900,
       "panels": [],
-      "title": "Application — Errors, GraphQL, DB, Workflow",
+      "title": "Application — Errors, GraphQL, Database & Moderation Workflow",
       "type": "row"
     },
     {
@@ -1601,7 +1601,7 @@
           "refId": "A"
         }
       ],
-      "title": "API Errors by Status / Code",
+      "title": "API Error Responses per Second by Status & Error Code",
       "type": "timeseries"
     },
     {
@@ -1656,7 +1656,7 @@
           "refId": "A"
         }
       ],
-      "title": "GraphQL — Operations by Type / Outcome",
+      "title": "GraphQL Operations per Second by Type & Outcome",
       "type": "timeseries"
     },
     {
@@ -1711,7 +1711,7 @@
           "refId": "A"
         }
       ],
-      "title": "GraphQL — p95 Operation Time",
+      "title": "GraphQL Execution Time by Operation Type (p95)",
       "type": "timeseries"
     },
     {
@@ -1766,7 +1766,7 @@
           "refId": "A"
         }
       ],
-      "title": "DB — p95 Query Duration",
+      "title": "Database Query Duration — All Queries (p95)",
       "type": "timeseries"
     },
     {
@@ -1839,7 +1839,7 @@
           "refId": "C"
         }
       ],
-      "title": "DB — Queries / Errors / New Connections per sec",
+      "title": "Database Activity — Queries, Errors & New Connections per Second",
       "type": "timeseries"
     },
     {
@@ -1903,7 +1903,7 @@
           "refId": "B"
         }
       ],
-      "title": "App Cache — Hits by Tier / Misses",
+      "title": "Application Cache Lookups per Second — Hits by Tier vs Misses",
       "type": "timeseries"
     },
     {
@@ -1958,7 +1958,7 @@
           "refId": "A"
         }
       ],
-      "title": "Joke Workflow — Status Transitions (per hour)",
+      "title": "Joke Moderation Status Changes per Hour (From → To)",
       "type": "timeseries"
     },
     {
@@ -2021,7 +2021,7 @@
           "refId": "A"
         }
       ],
-      "title": "Reports by Type (24h)",
+      "title": "Joke Reports Filed in the Last 24h by Reason",
       "type": "stat"
     },
     {
@@ -2084,7 +2084,7 @@
           "refId": "A"
         }
       ],
-      "title": "Emails Sent / Unsent (24h)",
+      "title": "Emails Sent vs Failed in the Last 24h",
       "type": "stat"
     },
     {
@@ -2147,7 +2147,7 @@
           "refId": "A"
         }
       ],
-      "title": "Gunicorn Worker Timeouts (24h)",
+      "title": "Gunicorn Worker Timeouts in the Last 24h",
       "type": "stat"
     },
     {
@@ -2160,7 +2160,7 @@
       },
       "id": 500,
       "panels": [],
-      "title": "Cache (Django + Redis)",
+      "title": "Caching (Django Cache + Redis)",
       "type": "row"
     },
     {
@@ -2227,7 +2227,7 @@
           "refId": "B"
         }
       ],
-      "title": "Cache — Hit / Miss Rate by Cache Alias",
+      "title": "Django Cache Hits vs Misses per Second by Alias",
       "type": "timeseries"
     },
     {
@@ -2304,7 +2304,7 @@
           "refId": "A"
         }
       ],
-      "title": "Cache — Hit Ratio by Cache Alias",
+      "title": "Django Cache Hit Ratio by Alias",
       "type": "timeseries"
     },
     {
@@ -2357,7 +2357,7 @@
           "refId": "A"
         }
       ],
-      "title": "Cache — Invalidations/sec",
+      "title": "Cache Entries Invalidated per Second",
       "type": "timeseries"
     },
     {
@@ -2424,7 +2424,7 @@
           "refId": "A"
         }
       ],
-      "title": "Redis — Keyspace Hit Ratio",
+      "title": "Redis Key Lookup Hit Ratio (5m)",
       "type": "gauge"
     },
     {
@@ -2500,7 +2500,7 @@
           "refId": "B"
         }
       ],
-      "title": "Redis — Memory Used",
+      "title": "Redis Memory in Use vs Configured Limit",
       "type": "stat"
     },
     {
@@ -2564,7 +2564,7 @@
           "refId": "B"
         }
       ],
-      "title": "Redis — Evicted / Expired Keys",
+      "title": "Redis Keys Evicted (Memory Pressure) vs Expired (TTL) per Second",
       "type": "timeseries"
     },
     {
@@ -2631,7 +2631,7 @@
           "refId": "A"
         }
       ],
-      "title": "Redis — Connected Clients",
+      "title": "Redis Connected Clients",
       "type": "stat"
     },
     {
@@ -2688,7 +2688,7 @@
           "refId": "A"
         }
       ],
-      "title": "Redis — Commands/sec by Type",
+      "title": "Redis Commands Executed per Second by Command",
       "type": "timeseries"
     },
     {
@@ -2701,7 +2701,7 @@
       },
       "id": 600,
       "panels": [],
-      "title": "PostgreSQL",
+      "title": "PostgreSQL Database",
       "type": "row"
     },
     {
@@ -2765,7 +2765,7 @@
           "refId": "B"
         }
       ],
-      "title": "Postgres — Connections",
+      "title": "Active Postgres Connections by Database vs Max Allowed",
       "type": "timeseries"
     },
     {
@@ -2829,7 +2829,7 @@
           "refId": "B"
         }
       ],
-      "title": "Postgres — Transactions/sec",
+      "title": "Postgres Transactions per Second — Commits vs Rollbacks",
       "type": "timeseries"
     },
     {
@@ -2884,7 +2884,7 @@
           "refId": "A"
         }
       ],
-      "title": "Postgres — Database Size",
+      "title": "Postgres Database Size on Disk",
       "type": "timeseries"
     },
     {
@@ -2951,7 +2951,7 @@
           "refId": "A"
         }
       ],
-      "title": "Postgres — Buffer Cache Hit Ratio",
+      "title": "Postgres Reads Served from Memory Cache (Buffer Hit Ratio)",
       "type": "gauge"
     },
     {
@@ -3014,7 +3014,7 @@
           "refId": "A"
         }
       ],
-      "title": "Postgres — Deadlocks/sec",
+      "title": "Postgres Deadlocks per Second by Database",
       "type": "stat"
     },
     {
@@ -3081,7 +3081,7 @@
           "refId": "A"
         }
       ],
-      "title": "Postgres — Replication Lag",
+      "title": "Postgres Replication Lag (Replica Behind Primary)",
       "type": "stat"
     },
     {
@@ -3166,7 +3166,7 @@
           "refId": "D"
         }
       ],
-      "title": "Postgres — Row Operations",
+      "title": "Postgres Rows Inserted / Updated / Deleted / Fetched per Second",
       "type": "timeseries"
     },
     {
@@ -3224,7 +3224,7 @@
           "refId": "A"
         }
       ],
-      "title": "Postgres — Dead Tuples by Table",
+      "title": "Postgres Dead Rows Awaiting Vacuum by Table",
       "type": "timeseries"
     },
     {
@@ -3280,7 +3280,7 @@
           "refId": "A"
         }
       ],
-      "title": "Postgres — Locks by Mode",
+      "title": "Postgres Locks Held by Lock Mode",
       "type": "timeseries"
     },
     {
@@ -3335,7 +3335,7 @@
           "refId": "A"
         }
       ],
-      "title": "Postgres — WAL Size",
+      "title": "Postgres Write-Ahead Log (WAL) Size on Disk",
       "type": "timeseries"
     },
     {
@@ -3348,7 +3348,7 @@
       },
       "id": 700,
       "panels": [],
-      "title": "Process & Runtime Health",
+      "title": "Process & Runtime Health (All Scraped Services)",
       "type": "row"
     },
     {
@@ -3406,7 +3406,7 @@
           "refId": "A"
         }
       ],
-      "title": "Process — Resident Memory by Job",
+      "title": "Memory Used per Service (Resident Set Size)",
       "type": "timeseries"
     },
     {
@@ -3464,7 +3464,7 @@
           "refId": "A"
         }
       ],
-      "title": "Process — CPU Usage by Job",
+      "title": "CPU Cores Used per Service",
       "type": "timeseries"
     },
     {
@@ -3521,7 +3521,7 @@
           "refId": "A"
         }
       ],
-      "title": "Go Runtime — Goroutines by Job",
+      "title": "Go Goroutines per Service (Exporters & Prometheus)",
       "type": "timeseries"
     },
     {
@@ -3576,7 +3576,7 @@
           "refId": "A"
         }
       ],
-      "title": "Python — GC Collections/sec",
+      "title": "Django Python Garbage Collections per Second by Generation",
       "type": "timeseries"
     },
     {
@@ -3634,7 +3634,7 @@
           "refId": "A"
         }
       ],
-      "title": "Scrape Duration by Job",
+      "title": "Time Taken to Collect Metrics per Target",
       "type": "timeseries"
     },
     {
@@ -3693,7 +3693,7 @@
           "refId": "A"
         }
       ],
-      "title": "Scrape Samples Scraped by Job",
+      "title": "Metrics Collected per Scrape by Target",
       "type": "stat"
     },
     {
@@ -3706,7 +3706,7 @@
       },
       "id": 800,
       "panels": [],
-      "title": "Host (node_exporter)",
+      "title": "Host Machine (spaceship-vm)",
       "type": "row"
     },
     {
@@ -3783,7 +3783,7 @@
           "refId": "C"
         }
       ],
-      "title": "Host — Load Average",
+      "title": "Host CPU Load Average — 1m / 5m / 15m",
       "type": "stat"
     },
     {
@@ -3850,7 +3850,7 @@
           "refId": "A"
         }
       ],
-      "title": "Host — Memory Used %",
+      "title": "Host Memory In Use (%)",
       "type": "gauge"
     },
     {
@@ -3917,7 +3917,7 @@
           "refId": "A"
         }
       ],
-      "title": "Host — Swap Used %",
+      "title": "Host Swap In Use (%)",
       "type": "stat"
     },
     {
@@ -3978,7 +3978,7 @@
           "refId": "A"
         }
       ],
-      "title": "Host — CPU Usage by Mode",
+      "title": "Host CPU Time by Mode (user / system / iowait / idle)",
       "type": "timeseries"
     },
     {
@@ -4063,7 +4063,7 @@
           "refId": "D"
         }
       ],
-      "title": "Host — Memory Breakdown",
+      "title": "Host Memory Breakdown — Used / Buffers / Cache / Free",
       "type": "timeseries"
     },
     {
@@ -4130,7 +4130,7 @@
           "refId": "B"
         }
       ],
-      "title": "Host — Disk I/O Throughput",
+      "title": "Host Disk Read & Write Throughput by Device",
       "type": "timeseries"
     },
     {
@@ -4188,7 +4188,7 @@
           "refId": "A"
         }
       ],
-      "title": "Host — Disk Utilization %",
+      "title": "Host Disk Busy Time by Device (%)",
       "type": "timeseries"
     },
     {
@@ -4246,7 +4246,7 @@
           "refId": "A"
         }
       ],
-      "title": "Host — Filesystem Usage %",
+      "title": "Host Disk Space Used by Mount Point (%)",
       "type": "timeseries"
     },
     {
@@ -4313,7 +4313,7 @@
           "refId": "B"
         }
       ],
-      "title": "Host — Network Traffic",
+      "title": "Host Network Traffic In / Out by Interface",
       "type": "timeseries"
     },
     {
@@ -4380,7 +4380,7 @@
           "refId": "B"
         }
       ],
-      "title": "Host — Network Errors & Drops",
+      "title": "Host Network Errors & Dropped Packets by Interface",
       "type": "timeseries"
     },
     {
@@ -4444,7 +4444,7 @@
           "refId": "B"
         }
       ],
-      "title": "Host — Running / Blocked Processes",
+      "title": "Host Processes Running vs Blocked on I/O",
       "type": "timeseries"
     },
     {
@@ -4508,7 +4508,7 @@
           "refId": "B"
         }
       ],
-      "title": "Host — Context Switches & Interrupts/sec",
+      "title": "Host Context Switches & Hardware Interrupts per Second",
       "type": "timeseries"
     },
     {
@@ -4575,7 +4575,7 @@
           "refId": "A"
         }
       ],
-      "title": "Host — Open File Descriptors",
+      "title": "Host Open File Handles — % of System Limit",
       "type": "gauge"
     },
     {
@@ -4638,7 +4638,7 @@
           "refId": "A"
         }
       ],
-      "title": "Host — OOM Kills (15m)",
+      "title": "Processes Killed by Out-of-Memory Killer (Last 15m)",
       "type": "stat"
     },
     {
@@ -4701,7 +4701,7 @@
           "refId": "A"
         }
       ],
-      "title": "Host — Systemd Failed Units",
+      "title": "Failed systemd Services on Host",
       "type": "stat"
     },
     {
@@ -4760,7 +4760,7 @@
           "refId": "A"
         }
       ],
-      "title": "Host — Uptime",
+      "title": "Time Since Host Last Rebooted",
       "type": "stat"
     },
     {
@@ -4836,7 +4836,7 @@
           "refId": "C"
         }
       ],
-      "title": "Host — Pressure Stall (CPU / Memory / IO)",
+      "title": "Time Spent Waiting on CPU / Memory / Disk (Pressure Stall)",
       "type": "timeseries"
     }
   ],

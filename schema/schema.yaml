@@ -353,12 +353,6 @@ paths:
           type: string
         description: Category key (e.g. `P`) or name (e.g. `Poor`), case-insensitive.
           An unknown category returns `400`.
-      - in: path
-        name: category_name
-        schema:
-          type: string
-        description: Category key (e.g. `P`) or name (e.g. `Poor`); case-insensitive.
-        required: true
       - in: query
         name: nsfw
         schema:

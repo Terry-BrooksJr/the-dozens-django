@@ -13,6 +13,8 @@ create responses come from ``CreateInsultSerializer`` (``added_by``/
 
 from __future__ import annotations
 
+from http.client import UNAUTHORIZED
+
 from drf_spectacular.utils import (
     OpenApiExample,
     OpenApiParameter,
@@ -99,6 +101,22 @@ CREATED_INSULT = {
     "added_on": "just now",
 }
 
+USER_CONTENT_INSULT = {
+    "reference_id": "GIGGLE_Mw==",
+    "category": "Fat",
+    "content": "Yo momma is so slow she got a speeding ticket in 2031.",
+    "nsfw": False,
+    "status": "Pending - New",
+    "added_by": "Mike R.",
+    "added_on": "just now",
+    "number_of_report": 0,
+    "admin_modified?": False,
+    "submitted_content": "Yo momma is so slow she got a speeding ticket in 2031.",
+    "modifed_content": "NA",
+    "reviewer_notes": "NA",
+    "history": [],
+}
+
 
 def insult_page_example(
     *insults: dict, name: str = "Page of insults"
@@ -169,6 +187,16 @@ INSULT_VALIDATION_ERROR_EXAMPLE = OpenApiExample(
     response_only=True,
 )
 
+UNAUTHORIZED_REQUEST_EXAMPLE = OpenApiExample(
+    "UnAuthorized Request",
+    value={
+        "detail": "Yo momma so unknown, the server said 'New phone, who this?'",
+        "code": "authentication_failed",
+        "status_code": 401,
+        "errors": "Authentication credentials were not provided.",
+    },
+    response_only=True,
+)
 
 # ---------------------------------------------------------------------------
 # Responses
@@ -185,6 +213,9 @@ INVALID_PAGE = OpenApiResponse(
 INVALID_INSULT = OpenApiResponse(
     description="Invalid or missing insult fields.",
     examples=[INSULT_VALIDATION_ERROR_EXAMPLE],
+)
+UNAUTHORIZED_REQUEST = OpenApiResponse(
+    description="Submitted a request that required a Auth Token in Headers `Authorization` field."
 )
 
 

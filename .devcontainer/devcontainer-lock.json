@@ -35,6 +35,11 @@
       "resolved": "ghcr.io/itsmechlark/features/doppler@sha256:6ebeec781000839e1b02255feeb5f7c3bbfad2e1c8b081edfbb5f17166546d0d",
       "integrity": "sha256:6ebeec781000839e1b02255feeb5f7c3bbfad2e1c8b081edfbb5f17166546d0d"
     },
+    "ghcr.io/jckimble/devcontainer-features/ngrok:3": {
+      "version": "3.1.2",
+      "resolved": "ghcr.io/jckimble/devcontainer-features/ngrok@sha256:48daeec5d1c350d8bb225091f16fd9e0f947437831ca133264c93e4068229fa9",
+      "integrity": "sha256:48daeec5d1c350d8bb225091f16fd9e0f947437831ca133264c93e4068229fa9"
+    },
     "ghcr.io/va-h/devcontainers-features/uv:1": {
       "version": "1.1.4",
       "resolved": "ghcr.io/va-h/devcontainers-features/uv@sha256:a15737142539d150ef4d358e2d6a7424a0a2f3dc43b29a3aa1b50162a8b11bc1",

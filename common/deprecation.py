@@ -34,8 +34,17 @@ def deprecated_route(view: Callable, successor: str) -> Callable:
 
     def wrapped(request: HttpRequest, *args, **kwargs) -> HttpResponse:
         response = view(request, *args, **kwargs)
+        successor_url = successor.format(**kwargs)
         response["Deprecation"] = "true"
-        response["Link"] = f'<{successor.format(**kwargs)}>; rel="successor-version"'
+        response["Link"] = f'<{successor_url}>; rel="successor-version"'
+        data = getattr(response, "data", None)  # DRF Response, not yet rendered
+        if isinstance(data, dict):
+            # Copy: the view may have returned a cached dict shared with the
+            # canonical route, which must not gain the notice.
+            response.data = {
+                **data,
+                "notice": f"{request.path} is deprecated. Use {successor_url} instead.",
+            }
         return response
 
     # DRF views are csrf_exempt; keep that marker on the wrapper.

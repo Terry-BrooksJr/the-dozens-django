@@ -28,6 +28,7 @@ from applications.API.endpoints import (
     ListThemesAndCategoryEndpoint,
     PingEndpoint,
     RandomInsultEndpoint,
+    UserContentManagementEndpoint,
 )
 from applications.frontend.views import ReportJokeView
 from common.deprecation import deprecated_route
@@ -41,6 +42,12 @@ v2_urlpatterns = [
         name="category-insult-list",
     ),
     # Insults – collection and fixed sub-paths first
+    # Insults - all user submitted content with Metadata regardless of status
+    path(
+        "insults/me/",
+        UserContentManagementEndpoint.as_view(),
+        name="user-submitted-insults",
+    ),
     path("insults/", InsultCollectionEndpoint.as_view(), name="insult-list"),
     path("insults/random/", RandomInsultEndpoint.as_view(), name="insult-random"),
     path(

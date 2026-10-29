@@ -12,10 +12,11 @@ from django.urls import include, path
 from django.views.decorators.cache import never_cache
 from django.views.decorators.csrf import csrf_exempt
 from django_prometheus.exports import ExportToDjangoView
+from rest_framework.routers import DefaultRouter
 
 import applications.API.urls as API_URLS
 import applications.graphQL.urls as GRAPHQL_URL
-from applications.API.auth.auth_endpoints import TokenDestroyView
+from applications.API.auth.auth_endpoints import AccountViewSet, TokenDestroyView
 from applications.frontend.views import (
     LandingPageView,
     PasswordResetPageView,
@@ -27,6 +28,27 @@ from applications.frontend.views import (
 from common.deprecation import deprecated_route
 from common.prometheus_multiproc import collection_lock
 from core.admin_view import grafana_dashboard_view
+
+class _AccountRouter(DefaultRouter):
+    """DefaultRouter that also skips standard actions set to ``None``.
+
+    DRF only checks ``hasattr`` for list/create/retrieve/etc., so
+    ``list = None`` alone would still route ``GET /auth/users/`` to ``None``.
+    """
+
+    def get_method_map(self, viewset, method_map):
+        """Drop methods whose action is disabled on the viewset."""
+        return {
+            method: action
+            for method, action in super().get_method_map(viewset, method_map).items()
+            if getattr(viewset, action) is not None
+        }
+
+
+# Replaces include("djoser.urls"): same "user" route names, but registers
+# AccountViewSet so the actions it disables have no routes.
+_account_router = _AccountRouter()
+_account_router.register("users", AccountViewSet, basename="user")
 
 
 @csrf_exempt
@@ -89,7 +111,7 @@ urlpatterns = [
         PasswordResetPageView.as_view(),
         name="password-reset-confirm",
     ),
-    path("auth/", include("djoser.urls")),
+    path("auth/", include(_account_router.urls)),
     path("auth/", include("djoser.urls.authtoken")),
     # Deprecated aliases for routes that now live under /api/v2.0.0/.
     path(

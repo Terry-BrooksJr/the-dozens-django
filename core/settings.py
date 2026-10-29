@@ -127,6 +127,7 @@ _REST_FRAMEWORK_COMMON = {
         "django_filters.rest_framework.DjangoFilterBackend",
     ],
     "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
+    "EXCEPTION_HANDLER": "applications.API.errors.yo_momma_exception_handler",
 }
 
 _REST_FRAMEWORK_DEV = {
@@ -780,10 +781,14 @@ class Base(Configuration):
                 },
             },
         },
-        # TokenAuth is documented by applications.API.schema.FlexibleTokenScheme.
-        # Empty (not omitted) so drf-spectacular's default enum postprocessing
-        # hook stays off and the schema's component layout is unchanged.
-        "POSTPROCESSING_HOOKS": [],
+        # TokenAuth is documented by applications.API.schema.FlexibleTokenScheme
+        # and registered by the hook below, since every operation's auth=
+        # override bypasses drf-spectacular's own registration. Listing hooks
+        # explicitly also keeps drf-spectacular's default enum postprocessing
+        # hook off so the schema's component layout is unchanged.
+        "POSTPROCESSING_HOOKS": [
+            "applications.API.schema.register_token_auth_scheme",
+        ],
         "SWAGGER_UI_SETTINGS": {
             "deepLinking": True,
             "persistAuthorization": True,
@@ -1090,7 +1095,6 @@ class Production(Base):
         {
             **_REST_FRAMEWORK_COMMON,
             "DEFAULT_PERMISSION_CLASSES": ["rest_framework.permissions.AllowAny"],
-            "EXCEPTION_HANDLER": "applications.API.errors.yo_momma_exception_handler",
             "DEFAULT_THROTTLE_CLASSES": [
                 "rest_framework.throttling.AnonRateThrottle",
             ],

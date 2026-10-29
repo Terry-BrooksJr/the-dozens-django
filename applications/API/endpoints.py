@@ -11,6 +11,7 @@ import random
 import time
 
 from django.contrib.auth import get_user_model
+from django.core import serializers as core_serializer
 from django.core.exceptions import EmptyResultSet
 from django.db import connection
 from django.db.models import Count, Q, QuerySet
@@ -60,51 +61,21 @@ from common.performance import CachedResponseMixin
 User = get_user_model()
 
 
-@extend_schema_view(
-    get=extend_schema(
-        tags=["Insults"],
-        operation_id="list_insults_by_category",
-        auth=[],
-        summary="List insults in a category",
-        description=(
-            "A page of insults in one category, in random order. Anonymous callers "
-            "see active insults; an authenticated caller also sees their own "
-            "submissions in the category, whatever their status. The page also "
-            "carries `total_count` and `timestamp`."
-        ),
-        parameters=[openapi.CATEGORY_NAME_PARAM, openapi.NSFW_QUERY_PARAM],
-        responses={
-            200: OpenApiResponse(
-                response=OptimizedInsultSerializer,
-                description="A page of insults.",
-                examples=[openapi.insult_page_example(openapi.INSULT)],
-            ),
-            **openapi.public_list_responses(),
-        },
-    )
-)
-class InsultByCategoryEndpoint(CachedResponseMixin, ListAPIView):
-    """
-    # Insults by Category
+class RejectedInsultModificationException(Exception):
+    pass
 
-    API endpoint for retrieving insults filtered by category.
 
-    - Supports category keys (e.g., `P`) and names (e.g., `Poor`) in a case‑insensitive manner
-    - Authenticated users see **their own insults** plus all active insults
-    - Unauthenticated users see **only active insults**
+class FlaggedInsultModificationException(Exception):
+    pass
 
-    ## Endpoint
 
-    - `GET /api/insults/<category_name>`
+class InsultListBase(CachedResponseMixin, ListAPIView):
+    """Shared listing logic for the insult list endpoints.
 
-    ## Query Parameters
-
-    - `nsfw` *(bool, optional)*: Filter explicit content.
-      - `true` → only NSFW insults
-      - `false` → only SFW insults
-      - omitted → both are returned
-    - `page` *(int, optional)*: Page number for pagination
-    - `page_size` *(int, optional)*: Number of items per page
+    Deliberately carries no ``@extend_schema_view``: drf-spectacular appends
+    ``extend_schema`` parameters down the MRO, so a decorated base would leak
+    its parameters (e.g. the ``category_name`` path param) into every
+    subclass's operation. Each concrete endpoint declares its own schema.
     """
 
     lookup_field = "category"
@@ -253,6 +224,54 @@ class InsultByCategoryEndpoint(CachedResponseMixin, ListAPIView):
 @extend_schema_view(
     get=extend_schema(
         tags=["Insults"],
+        operation_id="list_insults_by_category",
+        auth=[],
+        summary="List insults in a category",
+        description=(
+            "A page of insults in one category, in random order. Anonymous callers "
+            "see active insults; an authenticated caller also sees their own "
+            "submissions in the category, whatever their status. The page also "
+            "carries `total_count` and `timestamp`."
+        ),
+        parameters=[openapi.CATEGORY_NAME_PARAM, openapi.NSFW_QUERY_PARAM],
+        responses={
+            200: OpenApiResponse(
+                response=OptimizedInsultSerializer,
+                description="A page of insults.",
+                examples=[openapi.insult_page_example(openapi.INSULT)],
+            ),
+            **openapi.public_list_responses(),
+        },
+    )
+)
+class InsultByCategoryEndpoint(InsultListBase):
+    """
+    # Insults by Category
+
+    API endpoint for retrieving insults filtered by category.
+
+    - Supports category keys (e.g., `P`) and names (e.g., `Poor`) in a case‑insensitive manner
+    - Authenticated users see **their own insults** plus all active insults
+    - Unauthenticated users see **only active insults**
+
+    ## Endpoint
+
+    - `GET /api/v2.0.0/categories/<category_name>/insults/`
+
+    ## Query Parameters
+
+    - `nsfw` *(bool, optional)*: Filter explicit content.
+      - `true` → only NSFW insults
+      - `false` → only SFW insults
+      - omitted → both are returned
+    - `page` *(int, optional)*: Page number for pagination
+    - `page_size` *(int, optional)*: Number of items per page
+    """
+
+
+@extend_schema_view(
+    get=extend_schema(
+        tags=["Insults"],
         operation_id="list_insults",
         auth=[],
         summary="List insults",
@@ -298,7 +317,7 @@ class InsultByCategoryEndpoint(CachedResponseMixin, ListAPIView):
         },
     ),
 )
-class InsultCollectionEndpoint(CreateModelMixin, InsultByCategoryEndpoint):
+class InsultCollectionEndpoint(CreateModelMixin, InsultListBase):
     """
     # Insult Collection
 
@@ -481,6 +500,28 @@ class InsultDetailsEndpoint(CreateModelMixin, RetrieveUpdateDestroyAPIView):
             reference_id=reference_id,
         )
         serializer = self.get_serializer(insult)
+        return Response(serializer.data)
+
+    def update(self, request, *args, **kwargs):
+        partial = kwargs.pop("partial", False)
+        instance = self.get_object()
+        if instance.status in [Insult.STATUS.REMOVED, Insult.STATUS.REJECTED]:
+            raise RejectedInsultModificationException(
+                "Unable to Partially Update Insults that Have been Removed Or Rejected. Insult owners can execute a DELETE operation."
+            )
+        elif instance.status in [Insult.STATUS.FLAGGED, Insult.STATUS.PENDING]:
+            raise FlaggedInsultModificationException(
+                "Unable to Partially Update Insults that are Pending a Review or Acceptance. Insult owners can execute a DELETE operation."
+            )
+        serializer = self.get_serializer(instance, data=request.data, partial=partial)
+        serializer.is_valid(raise_exception=True)
+        self.perform_update(serializer)
+
+        if getattr(instance, "_prefetched_objects_cache", None):
+            # If 'prefetch_related' has been applied to a queryset, we need to
+            # forcibly invalidate the prefetch cache on the instance.
+            instance._prefetched_objects_cache = {}
+
         return Response(serializer.data)
 
 
@@ -904,10 +945,46 @@ class ListReferenceIdsEndpoint(ListAPIView):
         return Response({"count": qs.count(), "results": list(qs)})
 
 
+@extend_schema_view(
+    get=extend_schema(
+        tags=["Insults"],
+        auth=[],
+        operation_id="list_user_content",
+        summary="List all content submitted by user regardless of insult status including Metadata such as number of reports, etc. ",
+        description=(
+            "A page of the of every active insult, sorted so paging "
+            "is stable. rate limited."
+        ),
+        responses={
+            200: OpenApiResponse(
+                response=MyInsultSerializer,
+                examples=[],
+            ),
+            401: StandardErrorResponses.UNAUTHORIZED,
+            500: StandardErrorResponses.INTERNAL_SERVER_ERROR,
+        },
+    )
+)
 class UserContentManagementEndpoint(ListAPIView):
-    permission_classes = []
-    authentication_classes = []
+    permission_classes = [IsAuthenticated]
+    authentication_classes = [FlexibleTokenAuthentication]
     serializer_class = MyInsultSerializer
+
+    def get(self, request, *args, **kwargs):
+        if not self.request.user.is_authenticated or self.request.user.is_anonymous:
+            return Response(status=401)
+        qs = Insult.objects.filter(added_by=self.request.user)
+        page = self.paginate_queryset(qs)
+        serializer = self.get_serializer(page, many=True)
+        if page is not None:
+            return self.get_paginated_response(serializer.data)
+
+        return Response(
+            {
+                "count": qs.count(),
+                "results": list(serializer.data),
+            }
+        )
 
 
 _HEALTH_RESPONSE = inline_serializer(

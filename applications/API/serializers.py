@@ -521,6 +521,20 @@ class BaseInsultSerializer(CachedBulkSerializer):
         return representation
 
     @extend_schema_field(serializers.CharField())
+    def get_formatted_theme(self, obj: Insult) -> str:
+        """Return the formatted theme name for an insult.
+
+        Converts the insult's theme name to title case for serialized output.
+
+        Args:
+            obj: The insult containing the theme to format.
+
+        Returns:
+            str: The title-cased theme name.
+        """
+        return obj.theme.theme_name.title()
+
+    @extend_schema_field(serializers.CharField())
     def get_added_by_display(self, obj) -> str | None:
         """Return a formatted display string for the user who added the insult.
 
@@ -539,16 +553,38 @@ class BaseInsultSerializer(CachedBulkSerializer):
 class MyInsultSerializer(BaseInsultSerializer):
     """Serializer for user's personal insults.
 
-    Simplified serializer optimized for displaying a user's own insults
+    serializer optimized for displaying a user's own insults
     with essential fields and status information.
     """
 
     status = serializers.CharField(source="get_status_display", read_only=True)
+    theme = serializers.SerializerMethodField(method_name="get_formatted_theme")
 
     class Meta:
         model = Insult
-        fields = ["reference_id", "category", "content", "status", "reports_count"]
-        read_only_fields = ["reference_id", "status", "reports_count"]
+        fields = [
+            "reference_id",
+            "category",
+            "content",
+            "status",
+            "reports_count",
+            "nsfw",
+            "is_admin_modified",
+            "modified_content",
+            "reviewer_notes",
+            "theme",
+            "last_modified",
+        ]
+        read_only_fields = [
+            "reference_id",
+            "status",
+            "reports_count",
+            "is_admin_modified",
+            "modified_content",
+            "reviewer_notes",
+            "theme",
+            "last_modified",
+        ]
 
 
 @extend_schema_serializer(
@@ -648,7 +684,14 @@ class OptimizedInsultSerializer(BaseInsultSerializer):
     """Performance-optimized insult serializer.
 
     Enhanced serializer for bulk operations with caching,
-    prefetching, and optimized field selection.
+       "reference_id",
+            "status",
+            "reports_count",
+            "is_admin_modified",
+            "modified_content",
+            "reviewer_notes",
+            "theme",
+            "last_modified",    prefetching, and optimized fimc ld selection.
     """
 
     # Optimization settings

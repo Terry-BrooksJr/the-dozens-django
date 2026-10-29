@@ -53,6 +53,24 @@ class FlexibleTokenScheme(OpenApiAuthenticationExtension):
         }
 
 
+def register_token_auth_scheme(result, generator, request, public):
+    """Postprocessing hook: always define the ``TokenAuth`` security scheme.
+
+    drf-spectacular only registers a scheme from inside ``AutoSchema.get_auth``,
+    which ``extend_schema(auth=...)`` replaces. Every operation sets ``auth``,
+    so without this the schema references ``TokenAuth`` but never defines it,
+    and Swagger UI shows no Authorize button.
+    """
+    from applications.API.authentication import FlexibleTokenAuthentication
+
+    scheme = FlexibleTokenScheme(FlexibleTokenAuthentication())
+    security_schemes = result.setdefault("components", {}).setdefault(
+        "securitySchemes", {}
+    )
+    security_schemes.setdefault(scheme.name, scheme.get_security_definition(None))
+    return result
+
+
 # ---------------------------------------------------------------------------
 # Third-party views
 # ---------------------------------------------------------------------------
@@ -70,27 +88,17 @@ def _unauthorized():
 
 
 class DjoserUserViewSetScheme(OpenApiViewExtension):
-    """Document djoser's ``UserViewSet`` (``/auth/users/...``)."""
+    """Document ``AccountViewSet``, djoser's ``UserViewSet`` (``/auth/users/...``)."""
 
-    target_class = "djoser.views.UserViewSet"
+    target_class = "applications.API.auth.auth_endpoints.AccountViewSet"
 
     def view_replacement(self):
-        """Return the viewset with every action documented."""
+        """Return the viewset with every action it still offers documented."""
         tags = ["Users"]
         token = [{"TokenAuth": []}]
         unauthorized = _unauthorized()
 
         @extend_schema_view(
-            list=extend_schema(
-                tags=tags,
-                auth=token,
-                summary="List users",
-                description=(
-                    "Staff see every user; anyone else gets a list containing only "
-                    "themselves."
-                ),
-                responses={200: self.target_class.serializer_class, 401: unauthorized},
-            ),
             create=extend_schema(
                 tags=tags,
                 auth=[],
@@ -163,29 +171,6 @@ class DjoserUserViewSetScheme(OpenApiViewExtension):
                     responses={204: _NO_CONTENT, 401: unauthorized},
                 ),
             ],
-            activation=extend_schema(
-                tags=tags,
-                auth=[],
-                summary="Activate an account",
-                description=(
-                    "Activate an account with the `uid` and `token` from an "
-                    "activation email. Activation emails are off, so new accounts "
-                    "are already active."
-                ),
-                responses={204: _NO_CONTENT},
-            ),
-            resend_activation=extend_schema(
-                tags=tags,
-                auth=[],
-                summary="Resend the activation email",
-                description=(
-                    "Activation emails are off, so this always returns `400`."
-                ),
-                responses={
-                    204: _NO_CONTENT,
-                    400: OpenApiResponse(description="Activation emails are disabled."),
-                },
-            ),
             set_password=extend_schema(
                 tags=tags,
                 auth=token,
@@ -208,27 +193,6 @@ class DjoserUserViewSetScheme(OpenApiViewExtension):
                 tags=tags,
                 auth=[],
                 summary="Set a new password from a reset email",
-                description="Uses the `uid` and `token` from the reset email.",
-                responses={204: _NO_CONTENT},
-            ),
-            set_username=extend_schema(
-                tags=tags,
-                auth=token,
-                summary="Change my username",
-                description="Requires `current_password` and the new username.",
-                responses={204: _NO_CONTENT, 401: unauthorized},
-            ),
-            reset_username=extend_schema(
-                tags=tags,
-                auth=[],
-                summary="Request a username reset email",
-                description="Emails a reset link to the account with this address.",
-                responses={204: _NO_CONTENT},
-            ),
-            reset_username_confirm=extend_schema(
-                tags=tags,
-                auth=[],
-                summary="Set a new username from a reset email",
                 description="Uses the `uid` and `token` from the reset email.",
                 responses={204: _NO_CONTENT},
             ),
