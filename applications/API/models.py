@@ -620,7 +620,7 @@ class Insult(
         """Removes insult visibility from the API.
 
         Logs:
-            Exception: If the Insult is unable to be removed.
+            Exception: If the Insult is unable to be reviewed.
 
         Returns:
             None

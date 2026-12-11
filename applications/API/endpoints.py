@@ -521,8 +521,13 @@ class InsultDetailsEndpoint(CreateModelMixin, RetrieveUpdateDestroyAPIView):
             # If 'prefetch_related' has been applied to a queryset, we need to
             # forcibly invalidate the prefetch cache on the instance.
             instance._prefetched_objects_cache = {}
+        instance.mark_insult_for_review()
+        return self.build_annotated_response(serializer)
 
-        return Response(serializer.data)
+    def build_annotated_response(self, serializer):
+        annotated_response =  {"note":  "Your Insult has been Updated. Per API Guidelines the modifications must be approved by API administrators. It has been placed in PENDING status until such review occurs",
+                               **serializer.data}
+        return Response(annotated_response)
 
 
 @extend_schema_view(
