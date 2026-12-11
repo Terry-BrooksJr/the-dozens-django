@@ -151,6 +151,36 @@ _LOCAL_STORAGES = {
 }
 
 
+def _postgres_databases(**options):
+    """Build DATABASES; ``options`` (e.g. TLS settings) are merged into OPTIONS."""
+    return {
+        "default": {
+            # Django's postgresql backend wrapped to export query counts,
+            # durations, errors and new connections to Prometheus.
+            "ENGINE": "django_prometheus.db.backends.postgresql",
+            "NAME": os.getenv("POSTGRES_DB"),
+            "USER": os.getenv("PG_DATABASE_USER"),
+            "PASSWORD": os.getenv("PG_DATABASE_PASSWORD"),
+            "HOST": os.getenv("PG_DATABASE_HOST"),
+            "DISABLE_SERVER_SIDE_CURSORS": True,
+            "PORT": os.getenv("PG_DATABASE_PORT"),
+            # Django reads the pool from OPTIONS (it needs psycopg 3 and
+            # CONN_MAX_AGE=0, the default). One pool per gunicorn worker
+            # process, opened lazily after fork; each worker serves at
+            # most `threads` (4) requests at once, so it rarely needs
+            # more than 4 of these connections.
+            "OPTIONS": {
+                "pool": {
+                    "max_size": 11,
+                    "name": "django-thedozens",
+                    "max_idle": 15,
+                },
+                **options,
+            },
+        }
+    }
+
+
 class Base(Configuration):
     """
     Base configuration class for Django settings in the thedozens project.
@@ -396,33 +426,7 @@ class Base(Configuration):
 
     MIDDLEWARE = values.ListValue(_MIDDLEWARE_CORE, environ=False)
 
-    DATABASES = values.DictValue(
-        {
-            "default": {
-                # Django's postgresql backend wrapped to export query counts,
-                # durations, errors and new connections to Prometheus.
-                "ENGINE": "django_prometheus.db.backends.postgresql",
-                "NAME": os.getenv("POSTGRES_DB"),
-                "USER": os.getenv("PG_DATABASE_USER"),
-                "PASSWORD": os.getenv("PG_DATABASE_PASSWORD"),
-                "HOST": os.getenv("PG_DATABASE_HOST"),
-                "DISABLE_SERVER_SIDE_CURSORS": True,
-                "PORT": os.getenv("PG_DATABASE_PORT"),
-                # Django reads the pool from OPTIONS (it needs psycopg 3 and
-                # CONN_MAX_AGE=0, the default). One pool per gunicorn worker
-                # process, opened lazily after fork; each worker serves at
-                # most `threads` (4) requests at once, so it rarely needs
-                # more than 4 of these connections.
-                "OPTIONS": {
-                    "pool": {
-                        "max_size": 11,
-                        "name": "django-thedozens",
-                        "max_idle": 15,
-                    },
-                },
-            }
-        }
-    )
+    DATABASES = values.DictValue(_postgres_databases())
     # SECTION Start - Static files & Templates
     AWS_ACCESS_KEY_ID = values.SecretValue(
         environ=True, environ_prefix=None, environ_name="S3_OBJECT_STORAGE_KEY"
@@ -1035,6 +1039,17 @@ class Production(Base):
     detection, and configures logging for stdout plus optional Loki and
     LaunchDarkly Observability sinks (see `configure_logging`).
     """
+
+    DATABASES = values.DictValue(
+        _postgres_databases(
+            sslmode="verify-full",
+            sslrootcert=os.environ.get(
+                "PATH_TO_DB_ROOT_CERT", "/etc/dozens/postgres/root-ca.crt"
+            ),
+            gssencmode="disable",
+        ),
+        environ=False,
+    )
 
     ALLOWED_HOSTS = values.ListValue(
         environ=True, environ_prefix=None, environ_name="ALLOWED_HOSTS"
