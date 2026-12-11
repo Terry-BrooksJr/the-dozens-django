@@ -525,8 +525,14 @@ class InsultDetailsEndpoint(CreateModelMixin, RetrieveUpdateDestroyAPIView):
         return self.build_annotated_response(serializer)
 
     def build_annotated_response(self, serializer):
-        annotated_response =  {"note":  "Your Insult has been Updated. Per API Guidelines the modifications must be approved by API administrators. It has been placed in PENDING status until such review occurs",
-                               **serializer.data}
+        """Build a response containing the updated insult and an approval notice.
+
+        The notice informs the owner that the updated insult is pending administrative review.
+        """
+        annotated_response = {
+            "note": "Your Insult has been Updated. Per API Guidelines the modifications must be approved by API administrators. It has been placed in PENDING status until such review occurs",
+            **serializer.data,
+        }
         return Response(annotated_response)
 
 
