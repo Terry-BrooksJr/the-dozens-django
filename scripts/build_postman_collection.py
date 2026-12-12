@@ -10,15 +10,16 @@ schema, so the collection can't drift from the API as long as this is re-run
 after the schema changes. GraphQL isn't in the OpenAPI schema, so its
 requests are written out below.
 
-The collection has a fixed _postman_id, so importing a new build into Postman
-offers to replace the existing copy instead of adding a second one.
+The collection is the "Yo' Momma - The Joke API" collection in the
+"Yo' Momma - Joke API" Postman workspace. The build carries that collection's
+ID, so importing it offers to replace that collection instead of adding a
+second one, and the Postman API's PUT /collections/{id} accepts it as is.
 """
 
 from __future__ import annotations
 
 import json
 import re
-import uuid
 from pathlib import Path
 
 import yaml
@@ -28,7 +29,8 @@ SCHEMA = ROOT / "schema" / "schema.yaml"
 OUTPUT = ROOT / "docs" / "postman" / "the-dozens-api.postman_collection.json"
 
 BASE_URL = "https://api.yo-momma.io"
-COLLECTION_NAME = "The Dozens API"
+# The collection in Postman this file replaces.
+POSTMAN_COLLECTION_ID = "b17a1369-a31b-4700-9d64-f85dac52c6ff"
 POSTMAN_SCHEMA = "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
 METHODS = ("get", "post", "put", "patch", "delete")
 
@@ -97,6 +99,8 @@ VARIABLES = [
 ]
 
 DESCRIPTION = """\
+![Yo' Momma](https://yo-momma.io/assets/yo_momma_brand.png)
+
 Yo' momma jokes over REST and GraphQL.
 
 - **Base URL:** `{{baseUrl}}`, set to https://api.yo-momma.io
@@ -432,8 +436,8 @@ def build_collection(schema: dict) -> dict:
     )
     return {
         "info": {
-            "_postman_id": str(uuid.uuid5(uuid.NAMESPACE_URL, BASE_URL + "/postman")),
-            "name": COLLECTION_NAME,
+            "_postman_id": POSTMAN_COLLECTION_ID,
+            "name": schema["info"]["title"],
             "description": DESCRIPTION,
             "schema": POSTMAN_SCHEMA,
         },

@@ -4,11 +4,15 @@
 holds every REST endpoint in [`schema/schema.yaml`](../../schema/schema.yaml),
 with example bodies and saved example responses, plus the GraphQL queries.
 
-## Import it
+## Where it lives
 
-In Postman, choose **Import** and drop in the file, or paste its raw GitHub URL
-under **Link**. The collection has a fixed ID, so importing a newer build offers
-to replace your copy instead of adding a second one.
+In Postman it's the **Yo' Momma - The Joke API** collection in the
+**Yo' Momma - Joke API** workspace. The file carries that collection's ID, so
+importing it (**Import**, then drop in the file or paste its raw GitHub URL
+under **Link**) offers to replace that collection instead of adding a second
+one. To publish a new build without the app, replace the collection's contents
+with the Postman API: `PUT https://api.getpostman.com/collections/{id}` with an
+`X-Api-Key` header and `{"collection": <this file>}` as the body.
 
 ## Sign in
 
