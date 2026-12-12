@@ -29,6 +29,8 @@ dependencies = [
     "drf-spectacular",
     "requests",
     "launchdarkly-server-sdk",
+    # Pins opentelemetry-api/sdk and opentelemetry-instrumentation to exact
+    # versions; bump this package rather than OpenTelemetry directly.
     "launchdarkly-observability",
     "django-configurations",
     "django-cors-headers",
