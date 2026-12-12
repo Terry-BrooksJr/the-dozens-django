@@ -11,7 +11,6 @@ from djoser.email import (
     ConfirmationEmail,
     PasswordChangedConfirmationEmail,
     PasswordResetEmail,
-    UsernameChangedConfirmationEmail,
 )
 from loguru import logger
 from rest_framework.authtoken.models import Token
@@ -175,14 +174,6 @@ class PasswordChangedEmail(AccountChangeEmailMixin, PasswordChangedConfirmationE
     template_name = "email/password_changed_confirmation.html"
     hero_image = "assets/password_changed.png"
     log_label = "Password changed email"
-
-
-class UsernameChangedEmail(AccountChangeEmailMixin, UsernameChangedConfirmationEmail):
-    """Tells a user their username was just changed."""
-
-    template_name = "email/username_changed_confirmation.html"
-    hero_image = "assets/username_changed.png"
-    log_label = "Username changed email"
 
 
 class BrandedPasswordResetEmail(AccountChangeEmailMixin, PasswordResetEmail):

@@ -28,7 +28,8 @@ from drf_spectacular.utils import (
     inline_serializer,
 )
 from loguru import logger
-from rest_framework import serializers
+from rest_framework import serializers, status
+from rest_framework.exceptions import APIException
 from rest_framework.generics import (
     CreateAPIView,
     GenericAPIView,
@@ -60,12 +61,26 @@ from common.performance import CachedResponseMixin
 User = get_user_model()
 
 
-class RejectedInsultModificationException(Exception):
-    pass
+class RejectedInsultModificationException(APIException):
+    """The insult was rejected or removed, so it can no longer be edited."""
+
+    status_code = status.HTTP_409_CONFLICT
+    default_detail = (
+        "This insult was rejected or removed and can no longer be edited. "
+        "Its owner can still delete it."
+    )
+    default_code = "insult_not_editable"
 
 
-class FlaggedInsultModificationException(Exception):
-    pass
+class FlaggedInsultModificationException(APIException):
+    """The insult is awaiting review, so edits must wait until it's reviewed."""
+
+    status_code = status.HTTP_409_CONFLICT
+    default_detail = (
+        "This insult is pending review and can't be edited until a moderator "
+        "has reviewed it. Its owner can still delete it."
+    )
+    default_code = "insult_pending_review"
 
 
 class InsultListBase(CachedResponseMixin, ListAPIView):
@@ -385,6 +400,7 @@ class InsultCollectionEndpoint(CreateModelMixin, InsultListBase):
             401: StandardErrorResponses.UNAUTHORIZED,
             403: StandardErrorResponses.OWNER_ONLY_ACCESS,
             404: StandardErrorResponses.INSULT_NOT_FOUND,
+            409: StandardErrorResponses.INSULT_NOT_EDITABLE,
             429: StandardErrorResponses.RATE_LIMIT_EXCEEDED,
             500: StandardErrorResponses.INTERNAL_SERVER_ERROR,
         },
@@ -410,6 +426,7 @@ class InsultCollectionEndpoint(CreateModelMixin, InsultListBase):
             401: StandardErrorResponses.UNAUTHORIZED,
             403: StandardErrorResponses.OWNER_ONLY_ACCESS,
             404: StandardErrorResponses.INSULT_NOT_FOUND,
+            409: StandardErrorResponses.INSULT_NOT_EDITABLE,
             429: StandardErrorResponses.RATE_LIMIT_EXCEEDED,
             500: StandardErrorResponses.INTERNAL_SERVER_ERROR,
         },
@@ -505,13 +522,9 @@ class InsultDetailsEndpoint(CreateModelMixin, RetrieveUpdateDestroyAPIView):
         partial = kwargs.pop("partial", False)
         instance = self.get_object()
         if instance.status in [Insult.STATUS.REMOVED, Insult.STATUS.REJECTED]:
-            raise RejectedInsultModificationException(
-                "Unable to Partially Update Insults that Have been Removed Or Rejected. Insult owners can execute a DELETE operation."
-            )
+            raise RejectedInsultModificationException()
         elif instance.status in [Insult.STATUS.FLAGGED, Insult.STATUS.PENDING]:
-            raise FlaggedInsultModificationException(
-                "Unable to Partially Update Insults that are Pending a Review or Acceptance. Insult owners can execute a DELETE operation."
-            )
+            raise FlaggedInsultModificationException()
         serializer = self.get_serializer(instance, data=request.data, partial=partial)
         serializer.is_valid(raise_exception=True)
         self.perform_update(serializer)

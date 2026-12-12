@@ -152,6 +152,42 @@ class StandardErrorResponses:
         ],
     )
 
+    # 409 Conflict - insult can't be edited in its current status
+    INSULT_NOT_EDITABLE = OpenApiResponse(
+        description=(
+            "The insult can't be edited in its current status: it is pending "
+            "review or flagged, or it was rejected or removed."
+        ),
+        examples=[
+            OpenApiExample(
+                name="Pending Review",
+                summary="Insult is awaiting review",
+                value={
+                    "detail": (
+                        "This insult is pending review and can't be edited until "
+                        "a moderator has reviewed it. Its owner can still delete it."
+                    ),
+                    "code": "insult_pending_review",
+                    "status_code": status.HTTP_409_CONFLICT,
+                },
+                response_only=True,
+            ),
+            OpenApiExample(
+                name="Rejected or Removed",
+                summary="Insult was rejected or removed",
+                value={
+                    "detail": (
+                        "This insult was rejected or removed and can no longer be "
+                        "edited. Its owner can still delete it."
+                    ),
+                    "code": "insult_not_editable",
+                    "status_code": status.HTTP_409_CONFLICT,
+                },
+                response_only=True,
+            ),
+        ],
+    )
+
     # 404 Not Found - Generic resource
     RESOURCE_NOT_FOUND = OpenApiResponse(
         description="The requested resource could not be found",
