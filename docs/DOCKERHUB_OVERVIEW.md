@@ -192,7 +192,7 @@ docker run -d -p 9555:9555 \
 | `/metrics` | Prometheus metrics (requires the bearer token) |
 | `/auth/` | Token auth: sign-up, login and logout (djoser) |
 
-Reads are public. Creating, updating and deleting insults requires `Authorization: Token <token>`, and you can only change insults you own. Anonymous requests are limited to 4 per minute on most endpoints (random insults, reference IDs, health checks and docs aren't limited). The `Production` settings define a 12-per-minute rate for authenticated users, but don't enable `UserRateThrottle`, so it isn't enforced.
+Reads are public. Creating, updating and deleting insults requires `Authorization: Token <token>`, and you can only change insults you own. Anonymous requests are limited to 4 per minute per IP address, and signed-in users to 12 per minute each. Random insults, reference IDs, health checks and docs aren't limited, and GET responses served from the page cache don't count.
 
 ## Running behind a reverse proxy
 

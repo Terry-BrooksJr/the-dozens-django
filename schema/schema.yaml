@@ -427,6 +427,8 @@ paths:
           description: Invalid or missing insult fields.
         '401':
           description: Authentication credentials required
+        '429':
+          description: API rate limit exceeded
         '500':
           description: Internal server error occurred
   /api/v2.0.0/insults/{reference_id}/:
@@ -687,6 +689,8 @@ paths:
           description: A page of the caller's insults.
         '401':
           description: Authentication credentials required
+        '429':
+          description: API rate limit exceeded
         '500':
           description: Internal server error occurred
   /api/v2.0.0/insults/random/:

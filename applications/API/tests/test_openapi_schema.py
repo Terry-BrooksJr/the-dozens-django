@@ -9,6 +9,7 @@ Covers:
 - documented responses match what selected endpoints actually return
 - examples match real response shapes (single-level pages, public insult
   fields, no deprecated routes) and auth/parameters are documented
+- every v2 operation that can be throttled documents 429, and no other does
 """
 
 from __future__ import annotations
@@ -21,6 +22,8 @@ import yaml
 from django.conf import settings
 from django.core.management import call_command
 from django.test import SimpleTestCase
+from django.urls import resolve
+from rest_framework.views import APIView
 
 
 class OpenApiSchemaTests(SimpleTestCase):
@@ -161,6 +164,19 @@ class OpenApiSchemaTests(SimpleTestCase):
     def test_reference_ids_documents_search(self):
         op = self.operations[("GET", "/api/v2.0.0/insults/reference-ids/")]
         self.assertIn("search", {p["name"] for p in op.get("parameters", [])})
+
+    def test_throttled_operations_document_429(self):
+        # A view that doesn't set its own throttle_classes inherits
+        # APIView's list, which Production fills with the anon and user
+        # throttles, so it can answer 429. Tests run with throttling off,
+        # so compare identity rather than contents.
+        for (method, path), op in self.operations.items():
+            if not path.startswith("/api/v2.0.0/"):
+                continue
+            view = resolve(re.sub(r"{\w+}", "x", path)).func.cls
+            throttled = view.throttle_classes is APIView.throttle_classes
+            with self.subTest(operation=(method, path), view=view.__name__):
+                self.assertEqual("429" in op["responses"], throttled)
 
     def test_examples_do_not_point_at_deprecated_routes(self):
         legacy = re.compile(r"/api/(insults|insult|categories)/")

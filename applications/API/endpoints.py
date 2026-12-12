@@ -326,6 +326,7 @@ class InsultByCategoryEndpoint(InsultListBase):
             ),
             400: openapi.INVALID_INSULT,
             401: StandardErrorResponses.UNAUTHORIZED,
+            429: StandardErrorResponses.RATE_LIMIT_EXCEEDED,
             500: StandardErrorResponses.INTERNAL_SERVER_ERROR,
         },
     ),
@@ -865,6 +866,7 @@ class ListThemesAndCategoryEndpoint(CachedResponseMixin, GenericAPIView):
             ),
             400: openapi.INVALID_INSULT,
             401: StandardErrorResponses.UNAUTHORIZED,
+            429: StandardErrorResponses.RATE_LIMIT_EXCEEDED,
             500: StandardErrorResponses.INTERNAL_SERVER_ERROR,
         },
     )
@@ -1002,6 +1004,7 @@ class ListReferenceIdsEndpoint(ListAPIView):
                 examples=[openapi.USER_CONTENT_LIST_EXAMPLE],
             ),
             401: StandardErrorResponses.UNAUTHORIZED,
+            429: StandardErrorResponses.RATE_LIMIT_EXCEEDED,
             500: StandardErrorResponses.INTERNAL_SERVER_ERROR,
         },
     )

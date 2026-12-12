@@ -398,10 +398,16 @@ requiring an account.
 
 ## Rate Limiting
 
-Anonymous requests are limited to **4 per minute** on most endpoints. Fetching a
-random insult, listing reference IDs, the health checks and the docs are not limited.
-If you call the API through RapidAPI, your plan's per-key limits apply as well. When a
-limit is exceeded the API returns `429 Too Many Requests`:
+| Caller | Limit | Counted by |
+|--------|-------|------------|
+| Anonymous | **4 requests per minute** | IP address |
+| Signed in (`Authorization: Token <token>`) | **12 requests per minute** | User |
+
+Fetching a random insult, listing reference IDs, the health checks and the docs are
+not limited. GET responses are cached for up to 10 minutes, and a response served from
+the cache doesn't count toward your limit. If you call the API through RapidAPI, your
+plan's per-key limits apply as well. When a limit is exceeded the API returns
+`429 Too Many Requests`:
 
 ```json
 {
