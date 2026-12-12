@@ -362,7 +362,8 @@ class InsultCollectionEndpoint(CreateModelMixin, InsultListBase):
 @extend_schema_view(
     get=extend_schema(
         tags=["Insults"],
-        auth=[],
+        # Optional: a signed-in owner can also retrieve their own submissions.
+        auth=[{"TokenAuth": []}, {}],
         operation_id="retrieve_insult",
         summary="Retrieve an insult",
         description=(
@@ -416,6 +417,7 @@ class InsultCollectionEndpoint(CreateModelMixin, InsultListBase):
         ),
         parameters=[openapi.REFERENCE_ID_PARAM],
         request=OptimizedInsultSerializer,
+        examples=[openapi.PARTIAL_UPDATE_INSULT_REQUEST_EXAMPLE],
         responses={
             200: OpenApiResponse(
                 response=OptimizedInsultSerializer,

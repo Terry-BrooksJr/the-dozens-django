@@ -5,8 +5,9 @@ Covers:
 - the checked-in collection matches a fresh build from schema/schema.yaml, so
   a schema change can't ship without `task postman`
 - every schema operation is in the collection exactly once
-- requests that need a token inherit the collection's token auth, and public
-  ones send none (an empty "Token " header would get a 401)
+- requests that take a token (required or optional) inherit the collection's
+  token auth, and public ones send none, so a stale token can't block login
+- account deletion sends the current password djoser requires
 """
 
 from __future__ import annotations
@@ -75,14 +76,27 @@ class PostmanCollectionTests(SimpleTestCase):
         for path, operations in self.schema["paths"].items():
             for method in self.builder.METHODS:
                 operation = operations.get(method)
-                if not operation:
+                if not operation or operation.get("deprecated"):
                     continue
                 raw = "{{baseUrl}}" + path.replace("{", ":").replace("}", "")
                 request = self.requests[(method.upper(), raw)]["request"]
                 with self.subTest(f"{method.upper()} {path}"):
-                    if self.builder.needs_token(operation):
+                    if self.builder.accepts_token(operation):
                         self.assertNotIn(
                             "auth", request, "should inherit the token auth"
                         )
                     else:
                         self.assertEqual(request.get("auth"), {"type": "noauth"})
+
+    def test_retrieve_sends_the_token_when_signed_in(self):
+        # A signed-in owner can also retrieve their own pending insults.
+        request = self.requests[
+            ("GET", "{{baseUrl}}/api/v2.0.0/insults/:reference_id/")
+        ]["request"]
+        self.assertNotIn("auth", request)
+
+    def test_account_deletion_sends_the_current_password(self):
+        for raw in ("{{baseUrl}}/auth/users/me/", "{{baseUrl}}/auth/users/:id/"):
+            with self.subTest(raw):
+                body = self.requests[("DELETE", raw)]["request"]["body"]["raw"]
+                self.assertEqual(json.loads(body), {"current_password": "{{password}}"})

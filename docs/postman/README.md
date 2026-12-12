@@ -20,8 +20,9 @@ with the Postman API: `PUT https://api.getpostman.com/collections/{id}` with an
    `password` in the **Current value** column. Current values stay on your
    machine; initial values are shared with anyone who can see the collection.
 2. Send **Authentication → Log in and get a token**. Its script saves the token
-   to `token`, and every request that needs one sends
-   `Authorization: Token {{token}}`.
+   to `token` (a failed login clears it). Requests that need a token, and the
+   ones that show you more with one, send `Authorization: Token {{token}}`;
+   public requests never send it.
 3. **Log out** deletes the token and clears the variable.
 
 To use a local server, set `baseUrl` to e.g. `http://127.0.0.1:8000`.

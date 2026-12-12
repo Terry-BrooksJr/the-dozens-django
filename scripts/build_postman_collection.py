@@ -53,6 +53,14 @@ PATH_VARIABLES = {
     "id": "user_id",
 }
 
+# Bodies the schema can't carry: drf-spectacular documents request bodies for
+# POST, PUT and PATCH only, but djoser's account deletion needs the caller's
+# current password.
+EXTRA_BODIES = {
+    ("delete", "/auth/users/me/"): {"current_password": "{{password}}"},
+    ("delete", "/auth/users/{id}/"): {"current_password": "{{password}}"},
+}
+
 # Values for request-body fields that have no example in the schema.
 FIELD_VALUES = {
     "username": "{{username}}",
@@ -71,6 +79,11 @@ VARIABLES = [
         "API host. Change it to run the collection against a local server.",
     ),
     ("token", "", "Set by **Log in and get a token**, cleared by **Log out**."),
+    (
+        "authorization",
+        "",
+        "Built from `token` before each request; leave it alone.",
+    ),
     ("username", "", "Your account's username. Set it as a current value."),
     ("password", "", "Your account's password. Set it as a current value."),
     (
@@ -114,9 +127,12 @@ in the **Current value** column. Current values stay on your machine; initial \
 values are visible to anyone who can see the collection.
 2. Send **Authentication → Log in and get a token**. Its script saves the token \
 to the `token` variable.
-3. Requests that need a token inherit the collection's auth, which sends \
-`Authorization: Token {{token}}`. Public requests send no auth header, \
-because an empty token would be rejected.
+3. Requests that need a token, and the ones that show you more with one \
+(your own pending insults), inherit the collection's auth. Once you're signed \
+in it sends `Authorization: Token {{token}}`; before that it sends an empty \
+header, which the API treats as anonymous (`Token ` with nothing after it \
+would be rejected). Logging in and the other public requests never send a \
+token, so a stale one can't stop you logging in again.
 4. **Log out** deletes the token on the server and clears the variable.
 
 ## Rate limits
@@ -150,16 +166,24 @@ that script, not this collection._
 
 LOGIN_SCRIPT = [
     'pm.test("Logged in", () => pm.response.to.have.status(200));',
-    "const token = pm.response.json().auth_token;",
-    "if (token) {",
-    '    pm.collectionVariables.set("token", token);',
+    "// A failed login clears the token too, so later requests don't run as",
+    "// whoever was signed in before.",
+    'let token = "";',
+    "if (pm.response.code === 200) {",
+    '    token = pm.response.json().auth_token || "";',
     "}",
+    'pm.collectionVariables.set("token", token);',
 ]
 LOGOUT_SCRIPT = [
     'pm.test("Logged out", () => pm.response.to.have.status(204));',
     "if (pm.response.code === 204) {",
     '    pm.collectionVariables.set("token", "");',
     "}",
+]
+# Runs before every request. The collection's auth sends {{authorization}}.
+AUTH_SCRIPT = [
+    'const token = pm.collectionVariables.get("token");',
+    'pm.collectionVariables.set("authorization", token ? `Token ${token}` : "");',
 ]
 SCRIPTS = {
     ("post", "/auth/token/login/"): LOGIN_SCRIPT,
@@ -235,10 +259,13 @@ def resolve(schema: dict, node: dict) -> dict:
     return node
 
 
-def needs_token(operation: dict) -> bool:
-    # drf-spectacular lists {} among the options when a token is optional.
-    options = operation.get("security", [])
-    return bool(options) and {} not in options
+def accepts_token(operation: dict) -> bool:
+    return any("TokenAuth" in option for option in operation.get("security", []))
+
+
+def requires_token(operation: dict) -> bool:
+    # The schema lists {} among the options when a token is optional.
+    return accepts_token(operation) and {} not in operation.get("security", [])
 
 
 def build_url(path: str, operation: dict) -> dict:
@@ -316,6 +343,8 @@ def example_body(schema: dict, operation: dict) -> object | None:
 
 def build_request(schema: dict, path: str, method: str, operation: dict) -> dict:
     body = example_body(schema, operation)
+    if body is None:
+        body = EXTRA_BODIES.get((method, path))
     headers = (
         []
         if path == "/api/schema/"
@@ -333,11 +362,13 @@ def build_request(schema: dict, path: str, method: str, operation: dict) -> dict
             "raw": json.dumps(body, indent=2, ensure_ascii=False),
             "options": {"raw": {"language": "json"}},
         }
-    if not needs_token(operation):
+    if not accepts_token(operation):
         request["auth"] = {"type": "noauth"}
     description = operation.get("description", "").strip()
-    if needs_token(operation):
+    if requires_token(operation):
         description = "**Needs a token.** Log in first.\n\n" + description
+    elif accepts_token(operation):
+        description = "**Token optional.**\n\n" + description
     if description:
         request["description"] = description
     return request
@@ -418,17 +449,23 @@ def build_collection(schema: dict) -> dict:
         tag["name"]: tag.get("description", "") for tag in schema.get("tags", [])
     }
     folders = {name: [] for name in FOLDERS}
+    missing_bodies = set(EXTRA_BODIES)
     for path, operations in schema["paths"].items():
         for method in METHODS:
             operation = operations.get(method)
             if not operation or operation.get("deprecated"):
                 continue
+            missing_bodies.discard((method, path))
             tag = (operation.get("tags") or ["Other"])[0]
             if tag not in folders:
                 raise SystemExit(
                     f"Add the {tag!r} tag to FOLDERS ({method.upper()} {path})."
                 )
             folders[tag].append(build_item(schema, path, method, operation))
+    if missing_bodies:
+        raise SystemExit(
+            f"EXTRA_BODIES names operations not in the schema: {missing_bodies}"
+        )
     folders["GraphQL"] = graphql_items()
     tag_descriptions["GraphQL"] = (
         "Read-only GraphQL queries at `{{baseUrl}}/graphql/`. "
@@ -450,10 +487,16 @@ def build_collection(schema: dict) -> dict:
             "type": "apikey",
             "apikey": [
                 {"key": "key", "value": "Authorization", "type": "string"},
-                {"key": "value", "value": "Token {{token}}", "type": "string"},
+                {"key": "value", "value": "{{authorization}}", "type": "string"},
                 {"key": "in", "value": "header", "type": "string"},
             ],
         },
+        "event": [
+            {
+                "listen": "prerequest",
+                "script": {"type": "text/javascript", "exec": AUTH_SCRIPT},
+            }
+        ],
         "variable": [
             {"key": key, "value": value, "type": "string", "description": description}
             for key, value, description in VARIABLES

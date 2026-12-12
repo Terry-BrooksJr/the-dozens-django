@@ -2,7 +2,7 @@
   "info": {
     "_postman_id": "b17a1369-a31b-4700-9d64-f85dac52c6ff",
     "name": "Yo' Momma - The Joke API",
-    "description": "![Yo' Momma](https://yo-momma.io/assets/yo_momma_brand.png)\n\nYo' momma jokes over REST and GraphQL.\n\n- **Base URL:** `{{baseUrl}}`, set to https://api.yo-momma.io\n- **Reference:** [ReDoc](https://api.yo-momma.io/api/redoc/) and [Swagger UI](https://api.yo-momma.io/api/swagger/)\n\n## Signing in\n\n1. In the collection's **Variables** tab, put your `username` and `password` in the **Current value** column. Current values stay on your machine; initial values are visible to anyone who can see the collection.\n2. Send **Authentication → Log in and get a token**. Its script saves the token to the `token` variable.\n3. Requests that need a token inherit the collection's auth, which sends `Authorization: Token {{token}}`. Public requests send no auth header, because an empty token would be rejected.\n4. **Log out** deletes the token on the server and clears the variable.\n\n## Rate limits\n\n| Requests | Limit |\n|----------|-------|\n| Anonymous (counted by IP address) | 60 per minute |\n| Signed in (counted per user) | 120 per minute |\n| Log in, sign-up, password reset and change (shared) | 5 per minute |\n| Joke reports | 10 per hour |\n\nRandom insults, reference IDs, health checks and the docs aren't limited, and cached GET responses don't count. Over a limit, the API answers `429 Too Many Requests` with a `Retry-After` header.\n\n## Submitting insults\n\nNew insults wait for a moderator's review. While an insult is pending, its owner can delete it but not edit it (`409 Conflict`), and an approved insult goes back into review when it's edited.\n\n## Careful with\n\n- **Report a joke for review** opens a real GitHub issue for the moderators. Only send real reports.\n- **Register an account** and **Request a password reset email** send email.\n\n_Built from the OpenAPI schema by `scripts/build_postman_collection.py`; edit that script, not this collection._\n",
+    "description": "![Yo' Momma](https://yo-momma.io/assets/yo_momma_brand.png)\n\nYo' momma jokes over REST and GraphQL.\n\n- **Base URL:** `{{baseUrl}}`, set to https://api.yo-momma.io\n- **Reference:** [ReDoc](https://api.yo-momma.io/api/redoc/) and [Swagger UI](https://api.yo-momma.io/api/swagger/)\n\n## Signing in\n\n1. In the collection's **Variables** tab, put your `username` and `password` in the **Current value** column. Current values stay on your machine; initial values are visible to anyone who can see the collection.\n2. Send **Authentication → Log in and get a token**. Its script saves the token to the `token` variable.\n3. Requests that need a token, and the ones that show you more with one (your own pending insults), inherit the collection's auth. Once you're signed in it sends `Authorization: Token {{token}}`; before that it sends an empty header, which the API treats as anonymous (`Token ` with nothing after it would be rejected). Logging in and the other public requests never send a token, so a stale one can't stop you logging in again.\n4. **Log out** deletes the token on the server and clears the variable.\n\n## Rate limits\n\n| Requests | Limit |\n|----------|-------|\n| Anonymous (counted by IP address) | 60 per minute |\n| Signed in (counted per user) | 120 per minute |\n| Log in, sign-up, password reset and change (shared) | 5 per minute |\n| Joke reports | 10 per hour |\n\nRandom insults, reference IDs, health checks and the docs aren't limited, and cached GET responses don't count. Over a limit, the API answers `429 Too Many Requests` with a `Retry-After` header.\n\n## Submitting insults\n\nNew insults wait for a moderator's review. While an insult is pending, its owner can delete it but not edit it (`409 Conflict`), and an approved insult goes back into review when it's edited.\n\n## Careful with\n\n- **Report a joke for review** opens a real GitHub issue for the moderators. Only send real reports.\n- **Register an account** and **Request a password reset email** send email.\n\n_Built from the OpenAPI schema by `scripts/build_postman_collection.py`; edit that script, not this collection._\n",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "item": [
@@ -110,10 +110,13 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test(\"Logged in\", () => pm.response.to.have.status(200));",
-                  "const token = pm.response.json().auth_token;",
-                  "if (token) {",
-                  "    pm.collectionVariables.set(\"token\", token);",
-                  "}"
+                  "// A failed login clears the token too, so later requests don't run as",
+                  "// whoever was signed in before.",
+                  "let token = \"\";",
+                  "if (pm.response.code === 200) {",
+                  "    token = pm.response.json().auth_token || \"\";",
+                  "}",
+                  "pm.collectionVariables.set(\"token\", token);"
                 ]
               }
             }
@@ -339,6 +342,10 @@
               {
                 "key": "Accept",
                 "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
               }
             ],
             "url": {
@@ -359,6 +366,15 @@
                   "description": "A unique integer value identifying this user."
                 }
               ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"current_password\": \"{{password}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
             },
             "description": "**Needs a token.** Log in first.\n\nPermanently delete the account. Requires the account's `current_password`."
           },
@@ -476,6 +492,10 @@
               {
                 "key": "Accept",
                 "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
               }
             ],
             "url": {
@@ -489,6 +509,15 @@
                 "me",
                 ""
               ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"current_password\": \"{{password}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
             },
             "description": "**Needs a token.** Log in first.\n\nPermanently delete the signed-in user's account. Requires `current_password`."
           },
@@ -963,10 +992,7 @@
                 }
               ]
             },
-            "auth": {
-              "type": "noauth"
-            },
-            "description": "One insult by reference ID. Active insults are public; an authenticated owner can also retrieve their own pending or rejected submissions. Anything else returns `404`."
+            "description": "**Token optional.**\n\nOne insult by reference ID. Active insults are public; an authenticated owner can also retrieve their own pending or rejected submissions. Anything else returns `404`."
           },
           "response": [
             {
@@ -999,10 +1025,7 @@
                     }
                   ]
                 },
-                "auth": {
-                  "type": "noauth"
-                },
-                "description": "One insult by reference ID. Active insults are public; an authenticated owner can also retrieve their own pending or rejected submissions. Anything else returns `404`."
+                "description": "**Token optional.**\n\nOne insult by reference ID. Active insults are public; an authenticated owner can also retrieve their own pending or rejected submissions. Anything else returns `404`."
               },
               "status": "The insult.",
               "code": 200,
@@ -1157,7 +1180,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"category\": \"poor\",\n  \"content\": \"Yo momma is so poor she can't even pay attention.\",\n  \"nsfw\": false\n}",
+              "raw": "{\n  \"nsfw\": true\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -1203,7 +1226,7 @@
                 },
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"category\": \"poor\",\n  \"content\": \"Yo momma is so poor she can't even pay attention.\",\n  \"nsfw\": false\n}",
+                  "raw": "{\n  \"nsfw\": true\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -2064,7 +2087,7 @@
       },
       {
         "key": "value",
-        "value": "Token {{token}}",
+        "value": "{{authorization}}",
         "type": "string"
       },
       {
@@ -2074,6 +2097,18 @@
       }
     ]
   },
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "const token = pm.collectionVariables.get(\"token\");",
+          "pm.collectionVariables.set(\"authorization\", token ? `Token ${token}` : \"\");"
+        ]
+      }
+    }
+  ],
   "variable": [
     {
       "key": "baseUrl",
@@ -2086,6 +2121,12 @@
       "value": "",
       "type": "string",
       "description": "Set by **Log in and get a token**, cleared by **Log out**."
+    },
+    {
+      "key": "authorization",
+      "value": "",
+      "type": "string",
+      "description": "Built from `token` before each request; leave it alone."
     },
     {
       "key": "username",
