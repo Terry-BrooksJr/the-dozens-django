@@ -420,7 +420,7 @@ paths:
                     nsfw: false
                     status: Pending - New
                     added_by: Mike R.
-                    added_on: just now
+                    added_on: 3 hours ago
                   summary: Created insult
           description: The created insult.
         '400':
