@@ -24,7 +24,7 @@ runs:
   using: 'composite'
   steps:
     - name: Install uv
-      uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+      uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
       with:
         enable-cache: true
 
@@ -41,11 +41,11 @@ runs:
 
     - name: Install Doppler CLI
       if: inputs.doppler-token != ''
-      uses: dopplerhq/cli-action@41106dbef2e821dcf2250b0c936a616a438a278a # v2
+      uses: dopplerhq/cli-action@4819d808ab99e5cde19a0637a16536a4038fad73 # v4.0.1
 
     - name: Fetch environment variables
       if: inputs.doppler-token != ''
-      uses: dopplerhq/secrets-fetch-action@451892f16195f9ac360e1a5bcbf0b5fd0e957534 # v2.0.0
+      uses: dopplerhq/secrets-fetch-action@b2b4eeeab4991d60546bcba16f46a189eda9e764 # v2.0.1
       with:
         doppler-token: ${{ inputs.doppler-token }}
         inject-env-vars: true
