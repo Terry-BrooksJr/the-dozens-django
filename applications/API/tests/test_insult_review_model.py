@@ -329,15 +329,16 @@ class DecrementReportCountSignalTests(_InsultReviewBase):
 
 
 class ReviewDateIsCurrentTests(MarkReviewMethodsHappyPathTests):
-    """date_reviewed is the day the review is decided, not the server's boot day.
+    """date_reviewed is the moment the review is decided, not the server's boot day.
 
     The clock is moved to a fixed future instant: a value captured at import
-    time (the old settings.GLOBAL_NOW) can't match it.
+    time (the old settings.GLOBAL_NOW) can't match it, and neither can a
+    date-only value (midnight), since the instant is mid-afternoon.
     """
 
     FUTURE = datetime(2031, 5, 17, 15, 30, tzinfo=UTC)
 
-    def test_every_decision_method_stamps_today(self):
+    def test_every_decision_method_stamps_now(self):
         for method in (
             "mark_review_not_reclassified",
             "mark_review_recategorized",
@@ -350,9 +351,8 @@ class ReviewDateIsCurrentTests(MarkReviewMethodsHappyPathTests):
                 review = self._saved_review()
                 with patch("django.utils.timezone.now", return_value=self.FUTURE):
                     getattr(review, method)(self.reviewer)
-                    expected = timezone.localdate()
                 review.refresh_from_db()
-                self.assertEqual(review.date_reviewed, expected)
+                self.assertEqual(review.date_reviewed, self.FUTURE)
 
     def test_deciding_a_review_keeps_its_submission_date(self):
         review = self._saved_review()

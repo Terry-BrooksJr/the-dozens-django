@@ -388,7 +388,7 @@ class InsultAdmin(SimpleHistoryAdmin):
         """
         for review in insult.reports.filter(status=InsultReview.STATUS.PENDING):
             resolve(review, request.user)
-            review.date_reviewed = timezone.localdate()
+            review.date_reviewed = timezone.now()
             review.save(update_fields=["date_reviewed"])
 
     # -- Pending - New --------------------------------------------------

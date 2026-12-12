@@ -851,7 +851,7 @@ class InsultReview(
         try:
             self.status = self.STATUS.SAME_CLASSIFICATION
             self.reviewer = reviewer
-            self.date_reviewed = timezone.localdate()
+            self.date_reviewed = timezone.now()
             logger.success(f"Marked {self.insult_reference_id} as Not Reclassified")
             self.save(update_fields=["status", "reviewer", "date_reviewed"])
         except Exception as e:
@@ -866,7 +866,7 @@ class InsultReview(
         try:
             self.status = self.STATUS.NEW_CATEGORY
             self.reviewer = reviewer
-            self.date_reviewed = timezone.localdate()
+            self.date_reviewed = timezone.now()
             logger.success(f"Marked {self.insult_reference_id} as Recategorized")
             self.save(update_fields=["status", "reviewer", "date_reviewed"])
         except Exception as e:
@@ -888,7 +888,7 @@ class InsultReview(
             self.status = self.STATUS.SAME_CATEGORY
             if reviewer:
                 self.reviewer = reviewer
-            self.date_reviewed = timezone.localdate()
+            self.date_reviewed = timezone.now()
             self.save(update_fields=["status", "reviewer", "date_reviewed"])
             logger.success(f"Marked {self.insult_reference_id} as Not Recategorized")
         except Exception as e:
@@ -910,7 +910,7 @@ class InsultReview(
             self.status = self.STATUS.REMOVED
             if reviewer:
                 self.reviewer = reviewer
-            self.date_reviewed = timezone.localdate()
+            self.date_reviewed = timezone.now()
             self.save(update_fields=["status", "reviewer", "date_reviewed"])
             logger.success(f"Marked {self.insult_reference_id} as Removed")
         except Exception as e:
@@ -934,7 +934,7 @@ class InsultReview(
             self.status = self.STATUS.SAME_CATEGORY
             if reviewer:
                 self.reviewer = reviewer
-            self.date_reviewed = timezone.localdate()
+            self.date_reviewed = timezone.now()
             self.save(update_fields=["status", "reviewer", "date_reviewed"])
             logger.success(f"Marked {self.insult_reference_id} as Not Removed")
         except Exception as e:
@@ -954,7 +954,7 @@ class InsultReview(
         try:
             self.status = self.STATUS.NEW_CLASSIFICATION
             self.reviewer = reviewer
-            self.date_reviewed = timezone.localdate()
+            self.date_reviewed = timezone.now()
             logger.success(f"Marked {self.insult_reference_id} as Reclassified")
             self.save(update_fields=["status", "reviewer", "date_reviewed"])
         except Exception as e:

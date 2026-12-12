@@ -115,8 +115,8 @@ CREATED_INSULT = {
     "nsfw": False,
     "status": "Pending - New",
     "added_by": "Mike R.",
-    # added_on is a DateField, humanized from midnight UTC: never "just now".
-    "added_on": "3 hours ago",
+    # added_on is a timestamp, humanized: a just-created insult reads "just now".
+    "added_on": "just now",
 }
 
 USER_CONTENT_INSULT = {

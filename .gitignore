@@ -177,3 +177,4 @@ lint.txt
 .agents
 .envrc
 skills-lock.json
+.venv/
