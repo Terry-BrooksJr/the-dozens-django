@@ -188,6 +188,7 @@ Common tasks (see full list with `task`):
 - `task run:test` — run API tests for `applications.API`, via `doppler run`.
 - `task collect` — collect static for prod packaging.
 - `task schema` — validate & emit OpenAPI schema file under `schema/`.
+- `task postman` — rebuild the Postman collection under `docs/postman/` from that schema.
 - `task lint:lint` — autoflake, isort, black, ruff, pylint, bandit, mypy, djlint.
 - `task lint:fix` — auto‑fix formatting/linting where safe.
 - `task django -- <cmd>` — pass‑through to `manage.py` (e.g., `task django -- createsuperuser`).
@@ -402,12 +403,15 @@ check only the queue.
 - Generate and validate the OpenAPI schema:
 
 ```bash
-# Validates and writes a timestamped schema file to ./schema/
+# Validates and writes ./schema/schema.yaml
 $ task schema
+# Rebuilds the Postman collection from it
+$ task postman
 ```
 
 - The live docs are served at `/api/schema/` (OpenAPI), `/api/swagger/` (Swagger UI) and `/api/redoc/` (ReDoc). These routes are **not throttled** (each docs page load makes two requests) and are sent with `never_cache`.
 - Swagger UI groups operations by tag in the order of `SPECTACULAR_SETTINGS["TAGS"]`; reorder that list to reorder the groups.
+- The Postman collection, `docs/postman/the-dozens-api.postman_collection.json`, is built from the schema plus the GraphQL queries; see [docs/postman/README.md](docs/postman/README.md). A test fails if it's out of date with the schema, so run `task postman` after `task schema`.
 - The DRF browsable API's sidebar links (home, Swagger UI, ReDoc, GraphQL playground, status) are set in `templates/rest_framework/base.html`.
 
 ## Caching & Performance

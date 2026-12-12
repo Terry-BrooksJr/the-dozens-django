@@ -161,6 +161,14 @@ CREATE_INSULT_REQUEST_EXAMPLE = OpenApiExample(
     request_only=True,
 )
 
+# PATCH sends only the fields to change; the serializer's own example is a
+# full replacement, which suits PUT.
+PARTIAL_UPDATE_INSULT_REQUEST_EXAMPLE = OpenApiExample(
+    "Mark as NSFW",
+    value={"nsfw": True},
+    request_only=True,
+)
+
 # Error bodies below are what the Production exception handler
 # (applications.API.errors.yo_momma_exception_handler) returns.
 UNKNOWN_CATEGORY_EXAMPLE = OpenApiExample(

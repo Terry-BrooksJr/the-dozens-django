@@ -146,6 +146,12 @@ tasks:
     cmds:
       - PYTHONPATH="${PYTHONPATH}" ./scripts/with_doppler.sh .venv/bin/python3 run/manage.py spectacular --file schema/schema.yaml
 
+  postman:
+    dir: "{{.TASKFILE_DIR}}"
+    desc: Rebuild the Postman collection at docs/postman/ from schema/schema.yaml (run after `task schema`)
+    cmds:
+      - .venv/bin/python3 scripts/build_postman_collection.py
+
   build-image:
     desc: Build Docker Image
     dir: "{{.TASKFILE_DIR}}"
