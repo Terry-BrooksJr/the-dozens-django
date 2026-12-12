@@ -34,13 +34,14 @@ class AccountViewSet(UserViewSet):
         {"create", "set_password", "reset_password", "reset_password_confirm"}
     )
 
-    def get_throttles(self):
-        # ScopedRateThrottle reads throttle_scope per request; other actions
-        # (e.g. GET /auth/users/me/) get only the general limits.
-        self.throttle_scope = (
-            "auth" if self.action in self.AUTH_SCOPED_ACTIONS else None
-        )
-        return super().get_throttles()
+    @property
+    def throttle_scope(self):
+        # ScopedRateThrottle reads this on each request, after the action is
+        # known. Other actions (e.g. GET /auth/users/me/) get only the general
+        # limits.
+        if getattr(self, "action", None) in self.AUTH_SCOPED_ACTIONS:
+            return "auth"
+        return None
 
 
 class TokenCreateView(DjoserTokenCreateView):

@@ -133,7 +133,7 @@ class RateLimitTests(APITestCase):
             for n in range(count)
         ]
 
-    def _login(self, password="wrong-password", url=LOGIN):
+    def _login(self, password, url=LOGIN):
         return self.client.post(
             url, {"username": "throttle_alice", "password": password}, format="json"
         )
@@ -177,22 +177,24 @@ class RateLimitTests(APITestCase):
         # Djoser's login also answers without the trailing slash; both forms
         # must hit the throttled view and share one allowance.
         attempts = [
-            self._login(url=LOGIN if n % 2 else LOGIN.rstrip("/")).status_code
+            self._login(
+                "wrong-password", url=LOGIN if n % 2 else LOGIN.rstrip("/")
+            ).status_code
             for n in range(limit)
         ]
         self.assertEqual(attempts, [status.HTTP_400_BAD_REQUEST] * limit)
         # Over the limit, even the right password is refused.
-        self.assertThrottled(self._login(password="pw12345"))
+        self.assertThrottled(self._login("pw12345"))
 
     def test_sign_up_and_login_share_the_auth_rate(self):
         for _ in range(allowed("auth")):
             # An invalid sign-up still counts: throttles run before validation.
             self.client.post(SIGN_UP, {}, format="json")
-        self.assertThrottled(self._login())
+        self.assertThrottled(self._login("wrong-password"))
 
     def test_the_auth_rate_leaves_other_endpoints_alone(self):
         for _ in range(allowed("auth") + 1):
-            self._login()
+            self._login("wrong-password")
 
         self.assertEqual(self._statuses(1), [status.HTTP_200_OK])
         me = self.client.get(
