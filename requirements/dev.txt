@@ -39,7 +39,7 @@ dill==0.4.1
     # via pylint
 distlib==0.4.3
     # via virtualenv
-django==6.0.8
+django==6.0.11
     # via
     #   django-debug-toolbar
     #   django-stubs
