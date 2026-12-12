@@ -39,6 +39,7 @@ A playful, production‑ready REST API for “yo momma” style jokes (aka *Insu
       - [Authentication](#authentication)
          - [Password reset](#password-reset)
          - [Account emails](#account-emails)
+         - [Mail queue worker](#mail-queue-worker)
 
    - [Schema \& Docs](#schema--docs)
    - [Caching \& Performance](#caching--performance)
@@ -370,6 +371,30 @@ reset page in case the change wasn't the account owner. Usernames can't be
 changed (`AccountViewSet` disables those routes), so there's no
 username-changed email. Hero images
 live in `static/assets/` (`password_reset.png`, `password_changed.png`). Emails are queued and sent through django-mailer.
+
+#### Mail queue worker
+
+The API sends each email as soon as it's queued (`core.mailer_backends.ImmediateDbBackend`).
+Anything left in the queue is picked up by a separate worker, `manage.py runmailer_pg`,
+which runs as the `mailer` service in production. It has no HTTP port, so its
+container uses this healthcheck instead of the image's default one:
+
+```bash
+python3 run/manage.py mailer_healthcheck
+```
+
+It exits `0` when healthy and `1` with the reason when:
+
+- the database is unreachable;
+- no session is listening on django-mailer's `django_mailer_new_message` channel
+  (the worker isn't running);
+- a sendable message has waited longer than `--max-age` seconds (default: 5 ×
+  `MAILER_EMPTY_QUEUE_SLEEP`, at least 300), which means the worker's sending
+  thread has died or is stuck.
+
+Deferred messages (a send failed) are reported but don't fail the check;
+`manage.py retry_deferred` puts them back in the queue. Use `--skip-listener` to
+check only the queue.
 
 ## Schema & Docs
 
