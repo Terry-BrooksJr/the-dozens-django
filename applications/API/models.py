@@ -250,7 +250,7 @@ class Insult(
     theme = models.ForeignKey(Theme, on_delete=models.PROTECT)
     category = models.ForeignKey(InsultCategory, on_delete=models.PROTECT)
     nsfw = models.BooleanField()
-    added_on = models.DateField(null=False, blank=False, auto_now_add=True)
+    added_on = models.DateTimeField(null=False, blank=False, auto_now_add=True)
     reports_count = models.PositiveIntegerField(default=0, null=True)
     added_by = models.ForeignKey(User, on_delete=models.PROTECT)
     last_modified = models.DateTimeField(auto_now=True, blank=True, null=True)
@@ -779,8 +779,8 @@ class InsultReview(
     reporter_email = models.EmailField(null=True, blank=True)
     # Set once, on creation (auto_now would reset it on every save, including
     # when the review is decided).
-    date_submitted = models.DateField(auto_now_add=True)
-    date_reviewed = models.DateField(null=True, blank=True)
+    date_submitted = models.DateTimeField(auto_now_add=True)
+    date_reviewed = models.DateTimeField(null=True, blank=True)
     rationale_for_review = models.TextField()
     reviewer = models.ForeignKey(
         User, on_delete=models.DO_NOTHING, null=True, blank=True
