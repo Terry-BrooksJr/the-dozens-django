@@ -323,11 +323,13 @@ install_precommit() {
         return
     fi
     if [ -n "$(git config --get core.hooksPath 2>/dev/null || true)" ]; then
-        warn "core.hooksPath is set ($(git config --get core.hooksPath)); installing there"
-        .venv/bin/pre-commit install -f -c .configs/.pre-commit-config.yaml
-    else
-        .venv/bin/pre-commit install -f -c .configs/.pre-commit-config.yaml
+        # pre-commit refuses to install while core.hooksPath is set, and
+        # changing the user's hook setup is not this installer's call.
+        warn "core.hooksPath is set ($(git config --get core.hooksPath)); skipping pre-commit install." \
+            "Run hooks with: .venv/bin/pre-commit run -c .configs/.pre-commit-config.yaml"
+        return
     fi
+    .venv/bin/pre-commit install -f -c .configs/.pre-commit-config.yaml
     ok "pre-commit installed (config: .configs/.pre-commit-config.yaml)"
 }
 
@@ -370,13 +372,18 @@ export REDIS_CACHE_TOKEN="\${REDIS_CACHE_TOKEN:-redis://localhost:6379/0}"
 # Pull secrets from Doppler: with DOPPLER_TOKEN when it's set (a service
 # token, as scripts/with_doppler.sh and CI use), otherwise when the CLI is
 # logged in for this directory.
+# \`--format env\` prints bare KEY="value" assignments, so allexport is on
+# while they load; otherwise child processes (and direnv) never see them.
 if command -v doppler >/dev/null 2>&1; then
+    case \$- in *a*) _had_allexport=1 ;; *) _had_allexport=0; set -a ;; esac
     if [ -n "\${DOPPLER_TOKEN:-}" ]; then
         eval "\$(doppler secrets download --no-file --format env --token "\$DOPPLER_TOKEN")"
     elif [ -n "\$(doppler configure get token --plain 2>/dev/null)" ]; then
         eval "\$(doppler secrets download --no-file --format env \\
             --project "\$DOPPLER_PROJECT" --config "\$DOPPLER_CONFIG")"
     fi
+    [ "\$_had_allexport" -eq 1 ] || set +a
+    unset _had_allexport
 fi
 EOF
     ok "Wrote .envrc (DJANGO_CONFIGURATION=$DJANGO_CONFIGURATION_ARG, Doppler $DOPPLER_PROJECT_ARG/$DOPPLER_CONFIG_ARG)"
@@ -503,6 +510,22 @@ start_services() {
 }
 
 # ── 7. Database ───────────────────────────────────────────────────────────────
+# Run "$@" with the Doppler secrets this installer was set up for.
+# scripts/with_doppler.sh only uses Doppler when DOPPLER_TOKEN is set; after
+# an interactive `doppler login` there is no token, so inject the selected
+# project/config explicitly. Variables already exported (DJANGO_CONFIGURATION
+# and DOPPLER_PRESERVE_EXTRA) win over same-named Doppler values.
+run_with_secrets() {
+    if [ -z "${DOPPLER_TOKEN:-}" ] && have doppler \
+        && [ -n "$(doppler configure get token --plain 2>/dev/null)" ]; then
+        doppler run --project "$DOPPLER_PROJECT_ARG" --config "$DOPPLER_CONFIG_ARG" \
+            --preserve-env="DJANGO_CONFIGURATION${DOPPLER_PRESERVE_EXTRA:+,${DOPPLER_PRESERVE_EXTRA}}" \
+            -- "$@"
+    else
+        ./scripts/with_doppler.sh "$@"
+    fi
+}
+
 run_migrations() {
     step "Database migrations"
     if [ "$RUN_MIGRATE" -ne 1 ]; then
@@ -518,12 +541,12 @@ run_migrations() {
             PG_DATABASE_PASSWORD=postgres POSTGRES_DB=test_db \
             DOPPLER_PRESERVE_EXTRA="PG_DATABASE_HOST,PG_DATABASE_PORT,PG_DATABASE_USER,PG_DATABASE_PASSWORD,POSTGRES_DB" \
             DJANGO_CONFIGURATION="$DJANGO_CONFIGURATION_ARG" PYTHONPATH="$REPO_ROOT" \
-            ./scripts/with_doppler.sh .venv/bin/python3 run/manage.py migrate
+            run_with_secrets .venv/bin/python3 run/manage.py migrate
         ok "migrate complete (local database localhost:5432/test_db)"
     else
         warn "No --with-services: migrating the database from the environment/Doppler ($DOPPLER_PROJECT_ARG/$DOPPLER_CONFIG_ARG)"
         DJANGO_CONFIGURATION="$DJANGO_CONFIGURATION_ARG" PYTHONPATH="$REPO_ROOT" \
-            ./scripts/with_doppler.sh .venv/bin/python3 run/manage.py migrate
+            run_with_secrets .venv/bin/python3 run/manage.py migrate
         ok "migrate complete"
     fi
 }
@@ -560,7 +583,8 @@ setup_github() {
             read -r -s -p "  $name (blank to skip): " value; printf '\n'
         fi
         [ -z "$value" ] && { warn "$name skipped"; continue; }
-        printf '%s' "$value" | gh secret set "$name" --repo "$repo" --body - >/dev/null
+        # No --body: gh reads the value from stdin (`--body -` would store "-").
+        printf '%s' "$value" | gh secret set "$name" --repo "$repo" >/dev/null
         ok "secret $name set"
     done
 
