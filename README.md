@@ -24,6 +24,7 @@ A playful, production‑ready REST API for “yo momma” style jokes (aka *Insu
 
       - [Prerequisites](#prerequisites)
       - [Environment](#environment)
+      - [Automated setup (`scripts/install.sh`)](#automated-setup-scriptsinstallsh)
       - [Install \& Run](#install--run)
 
    - [Task Runner (Taskfile.yml)](#task-runner-taskfileyml)
@@ -36,10 +37,14 @@ A playful, production‑ready REST API for “yo momma” style jokes (aka *Insu
       - [Random insult'](#random-insult)
       - [List categories](#list-categories)
       - [Authentication](#authentication)
+         - [Password reset](#password-reset)
+         - [Account emails](#account-emails)
 
    - [Schema \& Docs](#schema--docs)
    - [Caching \& Performance](#caching--performance)
    - [Logging \& Observability](#logging--observability)
+      - [Metrics](#metrics)
+      - [Grafana dashboard](#grafana-dashboard)
    - [Testing \& Linting](#testing--linting)
    - [Deployment](#deployment)
    - [Project Layout](#project-layout)
@@ -125,6 +130,30 @@ export LAUNCHDARKLY_SERVICE_VERSION=....
 >
 > The Taskfile also sets `PYTHON_PATH` to include the app modules so imports Just Work™ in dev.
 
+### Automated setup (`scripts/install.sh`)
+
+`scripts/install.sh` bootstraps a fresh clone the same way CI and the dev
+container do: tooling (uv, Task, Doppler, direnv), Python 3.14 and the locked
+dependencies, the pre-commit hook, a Doppler-backed `.envrc`, and optionally
+local Postgres/Redis containers and migrations. Run `scripts/install.sh --help`
+for every option; the common ones:
+
+```bash
+$ scripts/install.sh                        # interactive setup
+$ scripts/install.sh --with-services --migrate
+$ scripts/install.sh --github-secrets       # set the Actions secrets via `gh`
+```
+
+- **Doppler**: secrets come from `DOPPLER_TOKEN` when it's set, otherwise from
+  a logged-in CLI (`doppler login`) using `--doppler-project` /
+  `--doppler-config`. `--migrate` uses the same source, and with
+  `--with-services` it always targets the local container's database.
+- **`.envrc`**: Doppler's `--format env` output is loaded with `allexport`, so
+  the secrets are exported to `task`, Django and direnv.
+- **pre-commit**: if `git config core.hooksPath` is set, the hook isn't
+  installed (pre-commit refuses to install there); run it manually with
+  `.venv/bin/pre-commit run -c .configs/.pre-commit-config.yaml`.
+
 ### Install & Run
 
 ```bash
@@ -188,6 +217,7 @@ Known constraints:
 ## Configuration
 
 - **Settings** are in `core/settings.py`. Adjust DB/cache backends as needed.
+- **Database**: `_postgres_databases()` in `core/settings.py` builds `DATABASES` for every configuration. It uses `django_prometheus.db.backends.postgresql` (query counts, durations and errors are exported as metrics) and a psycopg 3 connection pool configured under `OPTIONS["pool"]` (max 11 connections per gunicorn worker). `Production` also passes `sslmode=verify-full` with the root CA from `PATH_TO_DB_ROOT_CERT` (default `/etc/dozens/postgres/root-ca.crt`).
 - **Cache**: Use a Redis‑compatible service. Keys are prefixed and invalidated by pattern (see mixins).
 - **Auth**: Token authentication is enabled for mutating endpoints. Generate a token via djoser or DRF token auth.
 
@@ -306,6 +336,41 @@ See `common/deprecation.py` and `legacy_urlpatterns` in
 Authorization: Token <YOUR_TOKEN>
 ```
 
+Accounts and tokens are handled by Djoser under `/auth/`
+(`/auth/token/login/`, `/auth/users/`, …).
+
+#### Password reset
+
+Resetting a password needs a browser, because the user can't authenticate:
+
+1. `/password/reset/` — a page that asks for the account email and posts it
+   to Djoser's `/auth/users/reset_password/`.
+2. Djoser emails a link to `/password/reset/confirm/<uid>/<token>/`
+   (`DJOSER["PASSWORD_RESET_CONFIRM_URL"]`), a page that posts the new
+   password to `/auth/users/reset_password_confirm/`.
+
+Both pages are `PasswordResetPageView` (`applications/frontend/views.py`)
+rendering `templates/password_reset.html`. The link is valid for
+`PASSWORD_RESET_TIMEOUT`.
+
+#### Account emails
+
+Djoser's emails are replaced with branded versions in
+`applications/API/emails.py`, configured in `DJOSER["EMAIL"]`:
+
+| Email | Class | Template |
+|---|---|---|
+| Welcome / activation | `WelcomeEmail` | `templates/email/welcome.html` |
+| Password reset link | `BrandedPasswordResetEmail` | `templates/email/password_reset.html` |
+| Password changed | `PasswordChangedEmail` | `templates/email/password_changed_confirmation.html` |
+| Username changed | `UsernameChangedEmail` | `templates/email/username_changed_confirmation.html` |
+
+The change confirmations are sent because `PASSWORD_CHANGED_EMAIL_CONFIRMATION`
+and `USERNAME_CHANGED_EMAIL_CONFIRMATION` are on; each links back to the
+password reset page in case the change wasn't the account owner. Hero images
+live in `static/assets/` (`password_reset.png`, `password_changed.png`,
+`username_changed.png`). Emails are queued and sent through django-mailer.
+
 ## Schema & Docs
 
 - Generate and validate the OpenAPI schema:
@@ -315,7 +380,9 @@ Authorization: Token <YOUR_TOKEN>
 $ task schema
 ```
 
-- Integrate with your preferred Swagger/Redoc UI using the generated schema, or wire up `SPECTACULAR_SETTINGS` to serve `/schema/` and `/docs/` in development.
+- The live docs are served at `/api/schema/` (OpenAPI), `/api/swagger/` (Swagger UI) and `/api/redoc/` (ReDoc). These routes are **not throttled** (each docs page load makes two requests) and are sent with `never_cache`.
+- Swagger UI groups operations by tag in the order of `SPECTACULAR_SETTINGS["TAGS"]`; reorder that list to reorder the groups.
+- The DRF browsable API's sidebar links (home, Swagger UI, ReDoc, GraphQL playground, status) are set in `templates/rest_framework/base.html`.
 
 ## Caching & Performance
 
@@ -332,6 +399,41 @@ Logging is configured per‑environment in `core/settings.py` (`configure_loggin
 - __LaunchDarkly Observability__ (optional): when `LAUNCHDARKLY_OBSERVABILITY_ENABLED` is on, logs are also forwarded to LD Observability. Set `LAUNCHDARKLY_SERVICE_VERSION` to tag shipped records with a release version.
 
 None of the optional sinks are required for local development — omit `LOKI_URL`/`LOKI_PASSWORD` to skip Loki entirely.
+
+### Metrics
+
+- **Endpoint**: `/metrics` (Prometheus text format) requires
+  `Authorization: Bearer <METRICS_SCRAPE_TOKEN>`; with the token unset it
+  always denies. In production, Grafana Alloy scrapes it as `job="api"`.
+- **Names**: every series is prefixed `dozens_api_`. django-prometheus
+  provides the HTTP, database, cache, model and migration metrics; the app's
+  own metrics (cache tiers, random insult stages, API errors, GraphQL,
+  email, moderation status changes, gunicorn worker timeouts, LaunchDarkly
+  init) are defined in `common/metrics.py`. Label values must come from
+  small fixed sets — never raw request input.
+- **Multiprocess mode**: gunicorn runs prometheus_client in multiprocess
+  mode so one scrape covers every worker (`.deploy/gunicorn.conf.py`,
+  `common/prometheus_multiproc.py`). In this mode the API exports **no**
+  `process_*` or `python_gc_*` metrics.
+
+### Grafana dashboard
+
+`.deploy/grafana/dashboards/dozens-overview.json` is the production overview
+dashboard (Traefik, the Django API, app metrics, caching, PostgreSQL, Redis,
+the host and API error logs).
+
+- **Import** it with *Dashboards → New → Import* (it's classic dashboard
+  JSON). Pasting it into an existing dashboard's *Settings → JSON Model*
+  fails if that dashboard is stored in Grafana's newer v2 format.
+- **No variables**: the dashboard is shared externally, so the datasources
+  are hard-coded by UID — Prometheus `bfxuyyd2fdqtcf`, Loki
+  `bfz4e984iqoe8f`. Update both UIDs if the datasources are recreated.
+- **Log labels**: the logs panel queries both sources of API logs — the
+  app's own Loki sink (`application="dozen_api"`,
+  `environment="Production"`, capital P) and the log files Alloy ships
+  (`job="api"`, `environment="production"`).
+- Panels for metrics added after the running image was built stay empty
+  until that image is deployed.
 
 ## Testing & Linting
 
@@ -368,15 +470,27 @@ Type‑checking is enforced with __mypy__. Security scanning via __bandit__. Pyl
 │   ├── graphQL
 │   └── frontend
 ├── common
+│   ├── deprecation.py
+│   ├── metrics.py
+│   ├── prometheus_multiproc.py
 │   └── performance.py
 ├── core
 │   ├── settings.py
 │   ├── urls.py
 │   └── wsgi.py
+├── .deploy
+│   ├── gunicorn.conf.py
+│   └── grafana/dashboards/dozens-overview.json
 ├── run
 │   └── manage.py
 ├── schema/
+├── scripts/
+│   ├── install.sh
+│   └── codex-setup.sh
 ├── templates/
+│   ├── email/
+│   ├── password_reset.html
+│   └── rest_framework/base.html
 ├── Taskfile.yml
 └── README.md
 ```
@@ -386,7 +500,9 @@ Type‑checking is enforced with __mypy__. Security scanning via __bandit__. Pyl
 - **401 when creating/updating**: Ensure you’re sending `Authorization: Token <token>` and that the token user matches the insult owner.
 - **Category validation errors**: You can pass either the category **name** or **key**; the API normalizes internally.
 - __Redis/Dragonfly connection__: Confirm `CACHE_URL` and that the cache service is reachable.
-- **OpenAPI warnings**: Run `task schema` and address any serializer/view annotations flagged by drf‑spectacular.
+- **OpenAPI warnings**: Run `task schema` and address any serializer/view annotations flagged by drf‑spectacular. The schema tests fail on any warning; a list view needs a `queryset` or a `get_queryset()` that returns `Model.objects.none()` when `swagger_fake_view` is set.
+- **Unhandled errors return JSON**: `yo_momma_exception_handler` (`applications/API/errors.py`) applies in every configuration, so an unhandled exception in a DRF view becomes a JSON 500 response (and is logged and counted) rather than propagating. Tests should assert the 500 response.
+- **Empty Grafana panels**: check the job/label values in [Grafana dashboard](#grafana-dashboard) and that the deployed image includes the metric.
 
 ## Contributing
 

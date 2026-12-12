@@ -9,24 +9,50 @@ from django.conf import settings
 from django.contrib import admin
 from django.http import HttpResponseForbidden
 from django.urls import include, path
+from django.views.decorators.cache import never_cache
 from django.views.decorators.csrf import csrf_exempt
 from django_prometheus.exports import ExportToDjangoView
+from rest_framework.routers import DefaultRouter
 
 import applications.API.urls as API_URLS
 import applications.graphQL.urls as GRAPHQL_URL
-from applications.API.auth.auth_endpoints import TokenDestroyView
+from applications.API.auth.auth_endpoints import AccountViewSet, TokenDestroyView
 from applications.frontend.views import (
     LandingPageView,
+    PasswordResetPageView,
     ReportJokeView,
     StatusPageView,
     get_reference_ids,
     page_not_found_view,
 )
 from common.deprecation import deprecated_route
+from common.prometheus_multiproc import collection_lock
 from core.admin_view import grafana_dashboard_view
+
+class _AccountRouter(DefaultRouter):
+    """DefaultRouter that also skips standard actions set to ``None``.
+
+    DRF only checks ``hasattr`` for list/create/retrieve/etc., so
+    ``list = None`` alone would still route ``GET /auth/users/`` to ``None``.
+    """
+
+    def get_method_map(self, viewset, method_map):
+        """Drop methods whose action is disabled on the viewset."""
+        return {
+            method: action
+            for method, action in super().get_method_map(viewset, method_map).items()
+            if getattr(viewset, action) is not None
+        }
+
+
+# Replaces include("djoser.urls"): same "user" route names, but registers
+# AccountViewSet so the actions it disables have no routes.
+_account_router = _AccountRouter()
+_account_router.register("users", AccountViewSet, basename="user")
 
 
 @csrf_exempt
+@never_cache
 def metrics_view(request):
     """Serve Prometheus metrics only to requests bearing the correct scrape token.
 
@@ -36,6 +62,8 @@ def metrics_view(request):
     The token is compared with hmac.compare_digest to prevent timing attacks.
     Set METRICS_SCRAPE_TOKEN in Doppler; if unset the endpoint is always denied.
     CSRF-exempt because auth is header-only (no cookies), so CSRF doesn't apply.
+    never_cache because UpdateCacheMiddleware would otherwise store each
+    scrape for CACHE_MIDDLEWARE_SECONDS and replay that stale snapshot.
     """
     expected = getattr(settings, "METRICS_SCRAPE_TOKEN", "")
     if not expected:
@@ -50,7 +78,10 @@ def metrics_view(request):
     if not hmac.compare_digest(provided.strip(), expected):
         return HttpResponseForbidden()
 
-    return ExportToDjangoView(request)
+    # Shared lock: gunicorn's child_exit compaction (exclusive) must not
+    # delete or merge worker files while this scrape is reading them.
+    with collection_lock():
+        return ExportToDjangoView(request)
 
 
 urlpatterns = [
@@ -69,7 +100,18 @@ urlpatterns = [
     path("metrics", metrics_view, name="prometheus-django-metrics"),
     path("api/", include(API_URLS)),
     path("auth/token/logout/", TokenDestroyView.as_view(), name="token_logout"),
-    path("auth/", include("djoser.urls")),
+    # Browser pages for Djoser's JSON password reset (link in the reset email).
+    path(
+        "password/reset/",
+        PasswordResetPageView.as_view(),
+        name="password-reset",
+    ),
+    path(
+        "password/reset/confirm/<str:uid>/<str:token>/",
+        PasswordResetPageView.as_view(),
+        name="password-reset-confirm",
+    ),
+    path("auth/", include(_account_router.urls)),
     path("auth/", include("djoser.urls.authtoken")),
     # Deprecated aliases for routes that now live under /api/v2.0.0/.
     path(

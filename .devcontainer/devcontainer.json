@@ -38,7 +38,9 @@
 		// PRs, releases, repo API
 		"ghcr.io/devcontainers/features/github-cli:1": {},
 		// Run .github/workflows locally
-		"ghcr.io/dhoeric/features/act:1": {}
+		"ghcr.io/dhoeric/features/act:1": {},
+		// Forward your port to a public URL
+		"ghcr.io/jckimble/devcontainer-features/ngrok:3":{}
 	},
 
 	"containerEnv": {

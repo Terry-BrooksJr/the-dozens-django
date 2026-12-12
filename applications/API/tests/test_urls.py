@@ -193,6 +193,17 @@ class DeprecatedAliasTests(TestCase):
                 self.assertEqual(response.status_code, status.HTTP_200_OK)
                 self.assertDeprecated(response, successor)
 
+    def test_legacy_json_body_carries_notice_but_canonical_does_not(self):
+        legacy = self.client.get("/api/categories/")
+        self.assertEqual(
+            legacy.json()["notice"],
+            "/api/categories/ is deprecated. Use /api/v2.0.0/categories/ instead.",
+        )
+
+        # Same (possibly cached) payload must not leak the notice to v2.
+        canonical = self.client.get("/api/v2.0.0/categories/")
+        self.assertNotIn("notice", canonical.json())
+
     def test_legacy_create_route_is_deprecated(self):
         response = self.client.post("/api/insults/new", {}, format="json")
 
