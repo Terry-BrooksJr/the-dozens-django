@@ -615,6 +615,9 @@ paths:
           description: Resource access restricted to owner only
         '404':
           description: The requested insult could not be found
+        '409':
+          description: 'The insult can''t be edited in its current status: it is pending
+            review or flagged, or it was rejected or removed.'
         '429':
           description: API rate limit exceeded
         '500':
@@ -695,6 +698,9 @@ paths:
           description: Resource access restricted to owner only
         '404':
           description: The requested insult could not be found
+        '409':
+          description: 'The insult can''t be edited in its current status: it is pending
+            review or flagged, or it was rejected or removed.'
         '429':
           description: API rate limit exceeded
         '500':
@@ -727,6 +733,33 @@ paths:
           description: The requested insult could not be found
         '429':
           description: API rate limit exceeded
+        '500':
+          description: Internal server error occurred
+  /api/v2.0.0/insults/me/:
+    get:
+      operationId: list_user_content
+      description: A page of the of every active insult, sorted so paging is stable.
+        rate limited.
+      summary: 'List all content submitted by user regardless of insult status including
+        Metadata such as number of reports, etc. '
+      parameters:
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      tags:
+      - Insults
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedMyInsultList'
+          description: ''
+        '401':
+          description: Authentication credentials required
         '500':
           description: Internal server error occurred
   /api/v2.0.0/insults/random/:
@@ -918,30 +951,6 @@ paths:
         '204':
           description: Token successfully deleted and user logged out
   /auth/users/:
-    get:
-      operationId: auth_users_list
-      description: Staff see every user; anyone else gets a list containing only themselves.
-      summary: List users
-      parameters:
-      - name: page
-        required: false
-        in: query
-        description: A page number within the paginated result set.
-        schema:
-          type: integer
-      tags:
-      - Users
-      security:
-      - TokenAuth: []
-      responses:
-        '200':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/PaginatedUserList'
-          description: ''
-        '401':
-          description: Authentication credentials required
     post:
       operationId: auth_users_create
       description: Create an account; it can sign in immediately and a welcome email
@@ -1079,29 +1088,6 @@ paths:
           description: Done; no response body.
         '401':
           description: Authentication credentials required
-  /auth/users/activation/:
-    post:
-      operationId: auth_users_activation_create
-      description: Activate an account with the `uid` and `token` from an activation
-        email. Activation emails are off, so new accounts are already active.
-      summary: Activate an account
-      tags:
-      - Users
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/ActivationRequest'
-          application/x-www-form-urlencoded:
-            schema:
-              $ref: '#/components/schemas/ActivationRequest'
-          multipart/form-data:
-            schema:
-              $ref: '#/components/schemas/ActivationRequest'
-        required: true
-      responses:
-        '204':
-          description: Done; no response body.
   /auth/users/me/:
     get:
       operationId: auth_users_me_retrieve
@@ -1183,30 +1169,6 @@ paths:
           description: Done; no response body.
         '401':
           description: Authentication credentials required
-  /auth/users/resend_activation/:
-    post:
-      operationId: auth_users_resend_activation_create
-      description: Activation emails are off, so this always returns `400`.
-      summary: Resend the activation email
-      tags:
-      - Users
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/SendEmailResetRequest'
-          application/x-www-form-urlencoded:
-            schema:
-              $ref: '#/components/schemas/SendEmailResetRequest'
-          multipart/form-data:
-            schema:
-              $ref: '#/components/schemas/SendEmailResetRequest'
-        required: true
-      responses:
-        '204':
-          description: Done; no response body.
-        '400':
-          description: Activation emails are disabled.
   /auth/users/reset_password/:
     post:
       operationId: auth_users_reset_password_create
@@ -1252,50 +1214,6 @@ paths:
       responses:
         '204':
           description: Done; no response body.
-  /auth/users/reset_username/:
-    post:
-      operationId: auth_users_reset_username_create
-      description: Emails a reset link to the account with this address.
-      summary: Request a username reset email
-      tags:
-      - Users
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/SendEmailResetRequest'
-          application/x-www-form-urlencoded:
-            schema:
-              $ref: '#/components/schemas/SendEmailResetRequest'
-          multipart/form-data:
-            schema:
-              $ref: '#/components/schemas/SendEmailResetRequest'
-        required: true
-      responses:
-        '204':
-          description: Done; no response body.
-  /auth/users/reset_username_confirm/:
-    post:
-      operationId: auth_users_reset_username_confirm_create
-      description: Uses the `uid` and `token` from the reset email.
-      summary: Set a new username from a reset email
-      tags:
-      - Users
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/UsernameResetConfirmRequest'
-          application/x-www-form-urlencoded:
-            schema:
-              $ref: '#/components/schemas/UsernameResetConfirmRequest'
-          multipart/form-data:
-            schema:
-              $ref: '#/components/schemas/UsernameResetConfirmRequest'
-        required: true
-      responses:
-        '204':
-          description: Done; no response body.
   /auth/users/set_password/:
     post:
       operationId: auth_users_set_password_create
@@ -1314,32 +1232,6 @@ paths:
           multipart/form-data:
             schema:
               $ref: '#/components/schemas/SetPasswordRequest'
-        required: true
-      security:
-      - TokenAuth: []
-      responses:
-        '204':
-          description: Done; no response body.
-        '401':
-          description: Authentication credentials required
-  /auth/users/set_username/:
-    post:
-      operationId: auth_users_set_username_create
-      description: Requires `current_password` and the new username.
-      summary: Change my username
-      tags:
-      - Users
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/SetUsernameRequest'
-          application/x-www-form-urlencoded:
-            schema:
-              $ref: '#/components/schemas/SetUsernameRequest'
-          multipart/form-data:
-            schema:
-              $ref: '#/components/schemas/SetUsernameRequest'
         required: true
       security:
       - TokenAuth: []
@@ -1459,18 +1351,6 @@ components:
                 code: server_error
                 status_code: 500
   schemas:
-    ActivationRequest:
-      type: object
-      properties:
-        uid:
-          type: string
-          minLength: 1
-        token:
-          type: string
-          minLength: 1
-      required:
-      - token
-      - uid
     AuthToken:
       type: object
       properties:
@@ -1674,13 +1554,79 @@ components:
       - insult_reference_id
       - rationale_for_review
       - review_type
+    MyInsult:
+      type: object
+      description: |-
+        Serializer for user's personal insults.
+
+        serializer optimized for displaying a user's own insults
+        with essential fields and status information.
+      properties:
+        reference_id:
+          type: string
+          readOnly: true
+          nullable: true
+          description: Unique identifier for the insult, generated from the primary
+            key.
+        category:
+          type: string
+        content:
+          type: string
+        status:
+          type: string
+          readOnly: true
+        reports_count:
+          type: integer
+          readOnly: true
+          nullable: true
+        nsfw:
+          type: boolean
+        is_admin_modified:
+          type: boolean
+          readOnly: true
+          nullable: true
+        modified_content:
+          type: string
+          readOnly: true
+          nullable: true
+        reviewer_notes:
+          type: string
+          readOnly: true
+          nullable: true
+        theme:
+          type: string
+          readOnly: true
+        last_modified:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+      required:
+      - category
+      - content
+      - is_admin_modified
+      - last_modified
+      - modified_content
+      - nsfw
+      - reference_id
+      - reports_count
+      - reviewer_notes
+      - status
+      - theme
     OptimizedInsult:
       type: object
       description: |-
         Performance-optimized insult serializer.
 
         Enhanced serializer for bulk operations with caching,
-        prefetching, and optimized field selection.
+           "reference_id",
+                "status",
+                "reports_count",
+                "is_admin_modified",
+                "modified_content",
+                "reviewer_notes",
+                "theme",
+                "last_modified",    prefetching, and optimized fimc ld selection.
       properties:
         content:
           type: string
@@ -1730,7 +1676,14 @@ components:
         Performance-optimized insult serializer.
 
         Enhanced serializer for bulk operations with caching,
-        prefetching, and optimized field selection.
+           "reference_id",
+                "status",
+                "reports_count",
+                "is_admin_modified",
+                "modified_content",
+                "reviewer_notes",
+                "theme",
+                "last_modified",    prefetching, and optimized fimc ld selection.
       properties:
         content:
           type: string
@@ -1744,6 +1697,29 @@ components:
       - category
       - content
       - nsfw
+    PaginatedMyInsultList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/MyInsult'
     PaginatedOptimizedInsultList:
       type: object
       required:
@@ -1767,29 +1743,6 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/OptimizedInsult'
-    PaginatedUserList:
-      type: object
-      required:
-      - count
-      - results
-      properties:
-        count:
-          type: integer
-          example: 123
-        next:
-          type: string
-          nullable: true
-          format: uri
-          example: http://api.example.org/accounts/?page=4
-        previous:
-          type: string
-          nullable: true
-          format: uri
-          example: http://api.example.org/accounts/?page=2
-        results:
-          type: array
-          items:
-            $ref: '#/components/schemas/User'
     PasswordResetConfirmRequest:
       type: object
       properties:
@@ -1812,7 +1765,14 @@ components:
         Performance-optimized insult serializer.
 
         Enhanced serializer for bulk operations with caching,
-        prefetching, and optimized field selection.
+           "reference_id",
+                "status",
+                "reports_count",
+                "is_admin_modified",
+                "modified_content",
+                "reviewer_notes",
+                "theme",
+                "last_modified",    prefetching, and optimized fimc ld selection.
       properties:
         content:
           type: string
@@ -1861,23 +1821,6 @@ components:
       required:
       - current_password
       - new_password
-    SetUsernameRequest:
-      type: object
-      properties:
-        current_password:
-          type: string
-          minLength: 1
-        new_username:
-          type: string
-          minLength: 1
-          title: Username
-          description: Required. 150 characters or fewer. Letters, digits and @/./+/-/_
-            only.
-          pattern: ^[\w.@+-]+$
-          maxLength: 150
-      required:
-      - current_password
-      - new_username
     TokenCreateRequest:
       type: object
       properties:
@@ -1968,19 +1911,6 @@ components:
             maxLength: 254
           - type: string
             maxLength: 0
-    UsernameResetConfirmRequest:
-      type: object
-      properties:
-        new_username:
-          type: string
-          minLength: 1
-          title: Username
-          description: Required. 150 characters or fewer. Letters, digits and @/./+/-/_
-            only.
-          pattern: ^[\w.@+-]+$
-          maxLength: 150
-      required:
-      - new_username
     ValidationErrorResponse:
       type: object
       properties:
@@ -2005,6 +1935,17 @@ components:
       - code
       - status_code
       - errors
+  securitySchemes:
+    TokenAuth:
+      type: apiKey
+      in: header
+      name: Authorization
+      description: |-
+        Token-based authentication. Supply your token like so:
+
+        `Authorization: Token <your_token>`
+
+        The `Token` prefix is optional; a bare token is also accepted.
 tags:
 - name: Insults
   description: Browse, fetch and submit insults.

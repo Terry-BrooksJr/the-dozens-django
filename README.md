@@ -363,13 +363,13 @@ Djoser's emails are replaced with branded versions in
 | Welcome / activation | `WelcomeEmail` | `templates/email/welcome.html` |
 | Password reset link | `BrandedPasswordResetEmail` | `templates/email/password_reset.html` |
 | Password changed | `PasswordChangedEmail` | `templates/email/password_changed_confirmation.html` |
-| Username changed | `UsernameChangedEmail` | `templates/email/username_changed_confirmation.html` |
 
-The change confirmations are sent because `PASSWORD_CHANGED_EMAIL_CONFIRMATION`
-and `USERNAME_CHANGED_EMAIL_CONFIRMATION` are on; each links back to the
-password reset page in case the change wasn't the account owner. Hero images
-live in `static/assets/` (`password_reset.png`, `password_changed.png`,
-`username_changed.png`). Emails are queued and sent through django-mailer.
+The password-changed confirmation is sent because
+`PASSWORD_CHANGED_EMAIL_CONFIRMATION` is on; it links back to the password
+reset page in case the change wasn't the account owner. Usernames can't be
+changed (`AccountViewSet` disables those routes), so there's no
+username-changed email. Hero images
+live in `static/assets/` (`password_reset.png`, `password_changed.png`). Emails are queued and sent through django-mailer.
 
 ## Schema & Docs
 

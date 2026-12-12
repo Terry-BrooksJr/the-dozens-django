@@ -266,6 +266,44 @@ class EndpointTests(APITestCase):
         self.assertEqual(good_resp.status_code, status.HTTP_200_OK)
         self.assertTrue(good_resp.data["nsfw"])
 
+    def test_update_blocked_status_returns_409(self):
+        """PUT/PATCH on a pending, flagged, rejected or removed insult → 409."""
+        view = open_view(InsultDetailsEndpoint).as_view()
+        cases = {
+            Insult.STATUS.PENDING: "insult_pending_review",
+            Insult.STATUS.FLAGGED: "insult_pending_review",
+            Insult.STATUS.REJECTED: "insult_not_editable",
+            Insult.STATUS.REMOVED: "insult_not_editable",
+        }
+        for insult_status, expected_code in cases.items():
+            insult = Insult.objects.create(
+                content=f"Yo momma is so blocked she is {insult_status}.",
+                category=self.cat_poor,
+                nsfw=False,
+                theme=self.theme_app,
+                status=insult_status,
+                added_by=self.owner,
+                added_on=timezone.now(),
+            )
+            for method, body in (
+                ("patch", {"nsfw": True}),
+                ("put", {"content": "edit", "category": "P", "nsfw": True}),
+            ):
+                with self.subTest(status=insult_status, method=method):
+                    req = getattr(self.factory, method)(
+                        f"/api/insults/{insult.reference_id}", body, format="json"
+                    )
+                    force_authenticate(req, user=self.owner)
+                    resp = view(req, reference_id=insult.reference_id)
+
+                    self.assertEqual(resp.status_code, status.HTTP_409_CONFLICT)
+                    self.assertEqual(resp.data["code"], expected_code)
+                    self.assertEqual(resp.data["status_code"], 409)
+                    self.assertIn("delete", resp.data["detail"])
+                    insult.refresh_from_db()
+                    self.assertEqual(insult.status, insult_status)
+                    self.assertFalse(insult.nsfw)
+
     def test_delete_insult_owner_only(self):
         """DELETE /api/insults/<reference_id> → only owner can delete."""
         view = open_view(InsultDetailsEndpoint).as_view()
