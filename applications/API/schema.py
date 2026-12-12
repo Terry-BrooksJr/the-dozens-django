@@ -232,7 +232,7 @@ class DjoserTokenCreateViewScheme(OpenApiViewExtension):
                             OpenApiExample(
                                 "Token",
                                 value={
-                                    "auth_token": "<your-api-token>"
+                                    "auth_token": "<your-api-token>"  # nosec B105 - docs placeholder
                                 },
                                 response_only=True,
                             )
