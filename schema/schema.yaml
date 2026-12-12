@@ -232,19 +232,19 @@ paths:
                 Categories:
                   value:
                     help_text: 'Here is a list of all available Insult Categories.
-                      The API will accept either values and is case insensitive. Ex:
-                      `/api/insults/p` and `api/insults/POOR` will yield the same
-                      result'
+                      Wherever the API takes a category, it accepts either the key
+                      or the name, case-insensitive. Ex: `/api/v2.0.0/categories/p/insults/`
+                      and `/api/v2.0.0/categories/POOR/insults/` return the same insults.'
                     results:
                       Yo Momma:
                         theme_description: Classic yo momma jokes.
                         categories:
                           F:
-                            name: Fat
+                            name: fat
                             description: ''
                             count: 80
                           P:
-                            name: Poor
+                            name: poor
                             description: ''
                             count: 134
           description: Categories grouped by theme.
@@ -288,46 +288,22 @@ paths:
               schema:
                 $ref: '#/components/schemas/PaginatedOptimizedInsultList'
               examples:
-                MyInsultsListExample:
+                PageOfInsultsInACategory:
                   value:
-                    count: 123
-                    next: http://api.example.org/accounts/?page=4
-                    previous: http://api.example.org/accounts/?page=2
+                    count: 34
+                    next: https://api.yo-momma.io/api/v2.0.0/insults/?page=3
+                    previous: https://api.yo-momma.io/api/v2.0.0/insults/
                     results:
-                    - - reference_id: GIGGLE_Nzk1
-                        category: One-Off/Unique
-                        content: Yo momma is so bald... you can see what''s on her
-                          mind.
-                        status: Active
-                        reports_count: 0
-                      - reference_id: CACKLE_Xy12
-                        category: Stupid
-                        content: Yo momma so stupid, she went to the dentist to get
-                          Bluetooth.
-                        status: Pending
-                        reports_count: 2
-                  summary: List of User's Insults
-                  description: Shows a simplified list of insults created by the user
-                PageOfInsults:
-                  value:
-                    count: 123
-                    next: http://api.example.org/accounts/?page=4
-                    previous: http://api.example.org/accounts/?page=2
-                    results:
-                    - count: 1
-                      next: null
-                      previous: null
-                      results:
-                      - content: Yo momma is so fat she needs two time zones.
-                        reference_id: SNORT_MQ==
-                        category: Fat
-                        nsfw: false
-                        status: A
-                        added: 2 days ago
-                        by: Mike R.
-                      total_count: 1
-                      timestamp: '2026-10-16T10:04:39.652156+00:00'
-                  summary: Page of insults
+                    - content: Yo momma is so poor she can't even pay attention.
+                      reference_id: GIGGLE_Mg==
+                      category: poor
+                      nsfw: false
+                      status: A
+                      added: 3 weeks ago
+                      by: Linda P.
+                    total_count: 34
+                    timestamp: '2026-10-16T10:04:39.652156+00:00'
+                  summary: Page of insults in a category
           description: A page of insults.
         '400':
           description: Unknown category key or name.
@@ -374,52 +350,21 @@ paths:
               schema:
                 $ref: '#/components/schemas/PaginatedOptimizedInsultList'
               examples:
-                MyInsultsListExample:
-                  value:
-                    count: 123
-                    next: http://api.example.org/accounts/?page=4
-                    previous: http://api.example.org/accounts/?page=2
-                    results:
-                    - - reference_id: GIGGLE_Nzk1
-                        category: One-Off/Unique
-                        content: Yo momma is so bald... you can see what''s on her
-                          mind.
-                        status: Active
-                        reports_count: 0
-                      - reference_id: CACKLE_Xy12
-                        category: Stupid
-                        content: Yo momma so stupid, she went to the dentist to get
-                          Bluetooth.
-                        status: Pending
-                        reports_count: 2
-                  summary: List of User's Insults
-                  description: Shows a simplified list of insults created by the user
                 PageOfInsults:
                   value:
-                    count: 123
-                    next: http://api.example.org/accounts/?page=4
-                    previous: http://api.example.org/accounts/?page=2
+                    count: 34
+                    next: https://api.yo-momma.io/api/v2.0.0/insults/?page=3
+                    previous: https://api.yo-momma.io/api/v2.0.0/insults/
                     results:
-                    - count: 2
-                      next: null
-                      previous: null
-                      results:
-                      - content: Yo momma is so fat she needs two time zones.
-                        reference_id: SNORT_MQ==
-                        category: Fat
-                        nsfw: false
-                        status: A
-                        added: 2 days ago
-                        by: Mike R.
-                      - content: Yo momma is so poor she can't even pay attention.
-                        reference_id: GIGGLE_Mg==
-                        category: Poor
-                        nsfw: false
-                        status: A
-                        added: 3 weeks ago
-                        by: Linda P.
-                      total_count: 2
-                      timestamp: '2026-10-16T10:04:39.652156+00:00'
+                    - content: Yo momma is so fat she needs two time zones.
+                      reference_id: SNORT_MQ==
+                      category: fat
+                      nsfw: false
+                      status: A
+                      added: 2 days ago
+                      by: Mike R.
+                    total_count: 34
+                    timestamp: '2026-10-16T10:04:39.652156+00:00'
                   summary: Page of insults
           description: A page of insults.
         '400':
@@ -470,18 +415,20 @@ paths:
                 CreatedInsult:
                   value:
                     reference_id: GIGGLE_Mw==
-                    category: Fat
+                    category: fat
                     content: Yo momma is so slow she got a speeding ticket in 2031.
                     nsfw: false
                     status: Pending - New
                     added_by: Mike R.
-                    added_on: just now
+                    added_on: 3 hours ago
                   summary: Created insult
           description: The created insult.
         '400':
           description: Invalid or missing insult fields.
         '401':
           description: Authentication credentials required
+        '429':
+          description: API rate limit exceeded
         '500':
           description: Internal server error occurred
   /api/v2.0.0/insults/{reference_id}/:
@@ -509,25 +456,11 @@ paths:
               schema:
                 $ref: '#/components/schemas/OptimizedInsult'
               examples:
-                MyInsultsListExample:
-                  value:
-                  - reference_id: GIGGLE_Nzk1
-                    category: One-Off/Unique
-                    content: Yo momma is so bald... you can see what''s on her mind.
-                    status: Active
-                    reports_count: 0
-                  - reference_id: CACKLE_Xy12
-                    category: Stupid
-                    content: Yo momma so stupid, she went to the dentist to get Bluetooth.
-                    status: Pending
-                    reports_count: 2
-                  summary: List of User's Insults
-                  description: Shows a simplified list of insults created by the user
                 Insult:
                   value:
                     content: Yo momma is so fat she needs two time zones.
                     reference_id: SNORT_MQ==
-                    category: Fat
+                    category: fat
                     nsfw: false
                     status: A
                     added: 2 days ago
@@ -560,13 +493,14 @@ paths:
             schema:
               $ref: '#/components/schemas/OptimizedInsultRequest'
             examples:
-              CreateOrModifyAnInsultExample:
+              ModifyAnInsultExample:
                 value:
-                  category: Poor
-                  content: Your code is like a maze - confusing and full of dead ends
+                  category: poor
+                  content: Yo momma is so poor she can't even pay attention.
                   nsfw: false
-                summary: Create New Insult
-                description: Example request for creating a new insult
+                summary: Edit an insult
+                description: Example request body for editing your own insult. Editing
+                  an active insult sends it back to review.
           application/x-www-form-urlencoded:
             schema:
               $ref: '#/components/schemas/OptimizedInsultRequest'
@@ -583,25 +517,11 @@ paths:
               schema:
                 $ref: '#/components/schemas/OptimizedInsult'
               examples:
-                MyInsultsListExample:
-                  value:
-                  - reference_id: GIGGLE_Nzk1
-                    category: One-Off/Unique
-                    content: Yo momma is so bald... you can see what''s on her mind.
-                    status: Active
-                    reports_count: 0
-                  - reference_id: CACKLE_Xy12
-                    category: Stupid
-                    content: Yo momma so stupid, she went to the dentist to get Bluetooth.
-                    status: Pending
-                    reports_count: 2
-                  summary: List of User's Insults
-                  description: Shows a simplified list of insults created by the user
                 Insult:
                   value:
                     content: Yo momma is so fat she needs two time zones.
                     reference_id: SNORT_MQ==
-                    category: Fat
+                    category: fat
                     nsfw: false
                     status: A
                     added: 2 days ago
@@ -644,13 +564,14 @@ paths:
             schema:
               $ref: '#/components/schemas/PatchedOptimizedInsultRequest'
             examples:
-              CreateOrModifyAnInsultExample:
+              ModifyAnInsultExample:
                 value:
-                  category: Poor
-                  content: Your code is like a maze - confusing and full of dead ends
+                  category: poor
+                  content: Yo momma is so poor she can't even pay attention.
                   nsfw: false
-                summary: Create New Insult
-                description: Example request for creating a new insult
+                summary: Edit an insult
+                description: Example request body for editing your own insult. Editing
+                  an active insult sends it back to review.
           application/x-www-form-urlencoded:
             schema:
               $ref: '#/components/schemas/PatchedOptimizedInsultRequest'
@@ -666,25 +587,11 @@ paths:
               schema:
                 $ref: '#/components/schemas/OptimizedInsult'
               examples:
-                MyInsultsListExample:
-                  value:
-                  - reference_id: GIGGLE_Nzk1
-                    category: One-Off/Unique
-                    content: Yo momma is so bald... you can see what''s on her mind.
-                    status: Active
-                    reports_count: 0
-                  - reference_id: CACKLE_Xy12
-                    category: Stupid
-                    content: Yo momma so stupid, she went to the dentist to get Bluetooth.
-                    status: Pending
-                    reports_count: 2
-                  summary: List of User's Insults
-                  description: Shows a simplified list of insults created by the user
                 Insult:
                   value:
                     content: Yo momma is so fat she needs two time zones.
                     reference_id: SNORT_MQ==
-                    category: Fat
+                    category: fat
                     nsfw: false
                     status: A
                     added: 2 days ago
@@ -738,10 +645,12 @@ paths:
   /api/v2.0.0/insults/me/:
     get:
       operationId: list_user_content
-      description: A page of the of every active insult, sorted so paging is stable.
-        rate limited.
-      summary: 'List all content submitted by user regardless of insult status including
-        Metadata such as number of reports, etc. '
+      description: 'A page of every insult the authenticated user submitted, whatever
+        its status (pending, active, flagged, rejected or removed), with moderation
+        details: `reports_count`, the reports on record against it (a resolved report
+        counts until it is deleted), whether a moderator edited it, and any reviewer
+        notes. `status` is the label, e.g. `Pending - New`.'
+      summary: List my submitted insults
       parameters:
       - name: page
         required: false
@@ -751,15 +660,38 @@ paths:
           type: integer
       tags:
       - Insults
+      security:
+      - TokenAuth: []
       responses:
         '200':
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/PaginatedMyInsultList'
-          description: ''
+              examples:
+                PageOfMyInsults:
+                  value:
+                    count: 34
+                    next: https://api.yo-momma.io/api/v2.0.0/insults/me/?page=3
+                    previous: https://api.yo-momma.io/api/v2.0.0/insults/me/
+                    results:
+                    - reference_id: GIGGLE_Mw==
+                      category: fat
+                      content: Yo momma is so slow she got a speeding ticket in 2031.
+                      status: Pending - New
+                      reports_count: 0
+                      nsfw: false
+                      is_admin_modified: false
+                      modified_content: null
+                      reviewer_notes: null
+                      theme: Weight & Size
+                      last_modified: '2026-10-16T10:04:39.652156-05:00'
+                  summary: Page of my insults
+          description: A page of the caller's insults.
         '401':
           description: Authentication credentials required
+        '429':
+          description: API rate limit exceeded
         '500':
           description: Internal server error occurred
   /api/v2.0.0/insults/random/:
@@ -790,25 +722,11 @@ paths:
               schema:
                 $ref: '#/components/schemas/OptimizedInsult'
               examples:
-                MyInsultsListExample:
-                  value:
-                  - reference_id: GIGGLE_Nzk1
-                    category: One-Off/Unique
-                    content: Yo momma is so bald... you can see what''s on her mind.
-                    status: Active
-                    reports_count: 0
-                  - reference_id: CACKLE_Xy12
-                    category: Stupid
-                    content: Yo momma so stupid, she went to the dentist to get Bluetooth.
-                    status: Pending
-                    reports_count: 2
-                  summary: List of User's Insults
-                  description: Shows a simplified list of insults created by the user
                 Insult:
                   value:
                     content: Yo momma is so fat she needs two time zones.
                     reference_id: SNORT_MQ==
-                    category: Fat
+                    category: fat
                     nsfw: false
                     status: A
                     added: 2 days ago
@@ -825,9 +743,9 @@ paths:
   /api/v2.0.0/insults/reference-ids/:
     get:
       operationId: list_reference_ids
-      description: A page of the reference IDs of every active insult, sorted so paging
-        is stable. Pass an ID to `GET /api/v2.0.0/insults/{reference_id}/` for the
-        full insult. Not rate limited.
+      description: A page of the reference IDs of every active insult, 10 per page
+        and sorted so paging is stable. Narrow it with `search`. Pass an ID to `GET
+        /api/v2.0.0/insults/{reference_id}/` for the full insult. Not rate limited.
       summary: List active insult reference IDs
       parameters:
       - name: page
@@ -836,6 +754,13 @@ paths:
         description: A page number within the paginated result set.
         schema:
           type: integer
+      - in: query
+        name: search
+        schema:
+          type: string
+        description: Only return reference IDs containing this text, case-insensitive
+          (e.g. `giggle` or `Mg==`), still in alphabetical order. Use it for autocomplete
+          instead of downloading every page. Omit it to list every ID.
       tags:
       - Insults
       responses:
@@ -937,6 +862,8 @@ paths:
           description: The account's API token.
         '400':
           description: Wrong username or password.
+        '429':
+          description: API rate limit exceeded
   /auth/token/logout/:
     post:
       operationId: auth_token_destroy
@@ -977,6 +904,8 @@ paths:
               schema:
                 $ref: '#/components/schemas/UserCreate'
           description: ''
+        '429':
+          description: API rate limit exceeded
   /auth/users/{id}/:
     get:
       operationId: auth_users_retrieve
@@ -1192,6 +1121,8 @@ paths:
       responses:
         '204':
           description: Done; no response body.
+        '429':
+          description: API rate limit exceeded
   /auth/users/reset_password_confirm/:
     post:
       operationId: auth_users_reset_password_confirm_create
@@ -1214,6 +1145,8 @@ paths:
       responses:
         '204':
           description: Done; no response body.
+        '429':
+          description: API rate limit exceeded
   /auth/users/set_password/:
     post:
       operationId: auth_users_set_password_create
@@ -1240,6 +1173,8 @@ paths:
           description: Done; no response body.
         '401':
           description: Authentication credentials required
+        '429':
+          description: API rate limit exceeded
 components:
   responses:
     '401':
@@ -1616,17 +1551,12 @@ components:
     OptimizedInsult:
       type: object
       description: |-
-        Performance-optimized insult serializer.
+        An insult as the public endpoints return it.
 
-        Enhanced serializer for bulk operations with caching,
-           "reference_id",
-                "status",
-                "reports_count",
-                "is_admin_modified",
-                "modified_content",
-                "reviewer_notes",
-                "theme",
-                "last_modified",    prefetching, and optimized fimc ld selection.
+        Used by the list, detail and random endpoints. `status` is the one-letter
+        status code (`A` = Active), `added` is a relative time and `by` is the
+        submitter's display name. Optimized for bulk serialization with caching,
+        prefetching and a minimal field selection.
       properties:
         content:
           type: string
@@ -1673,17 +1603,12 @@ components:
     OptimizedInsultRequest:
       type: object
       description: |-
-        Performance-optimized insult serializer.
+        An insult as the public endpoints return it.
 
-        Enhanced serializer for bulk operations with caching,
-           "reference_id",
-                "status",
-                "reports_count",
-                "is_admin_modified",
-                "modified_content",
-                "reviewer_notes",
-                "theme",
-                "last_modified",    prefetching, and optimized fimc ld selection.
+        Used by the list, detail and random endpoints. `status` is the one-letter
+        status code (`A` = Active), `added` is a relative time and `by` is the
+        submitter's display name. Optimized for bulk serialization with caching,
+        prefetching and a minimal field selection.
       properties:
         content:
           type: string
@@ -1705,17 +1630,17 @@ components:
       properties:
         count:
           type: integer
-          example: 123
+          example: 34
         next:
           type: string
           nullable: true
           format: uri
-          example: http://api.example.org/accounts/?page=4
+          example: https://api.yo-momma.io/api/v2.0.0/insults/me/?page=3
         previous:
           type: string
           nullable: true
           format: uri
-          example: http://api.example.org/accounts/?page=2
+          example: https://api.yo-momma.io/api/v2.0.0/insults/me/
         results:
           type: array
           items:
@@ -1728,21 +1653,30 @@ components:
       properties:
         count:
           type: integer
-          example: 123
+          example: 34
         next:
           type: string
           nullable: true
           format: uri
-          example: http://api.example.org/accounts/?page=4
+          example: https://api.yo-momma.io/api/v2.0.0/insults/?page=3
         previous:
           type: string
           nullable: true
           format: uri
-          example: http://api.example.org/accounts/?page=2
+          example: https://api.yo-momma.io/api/v2.0.0/insults/
         results:
           type: array
           items:
             $ref: '#/components/schemas/OptimizedInsult'
+        total_count:
+          type: integer
+          description: Number of insults matching the filters.
+          example: 34
+        timestamp:
+          type: string
+          format: date-time
+          description: When this result set was built (it may be served from cache).
+          example: '2026-10-16T10:04:39.652156+00:00'
     PasswordResetConfirmRequest:
       type: object
       properties:
@@ -1762,17 +1696,12 @@ components:
     PatchedOptimizedInsultRequest:
       type: object
       description: |-
-        Performance-optimized insult serializer.
+        An insult as the public endpoints return it.
 
-        Enhanced serializer for bulk operations with caching,
-           "reference_id",
-                "status",
-                "reports_count",
-                "is_admin_modified",
-                "modified_content",
-                "reviewer_notes",
-                "theme",
-                "last_modified",    prefetching, and optimized fimc ld selection.
+        Used by the list, detail and random endpoints. `status` is the one-letter
+        status code (`A` = Active), `added` is a relative time and `by` is the
+        submitter's display name. Optimized for bulk serialization with caching,
+        prefetching and a minimal field selection.
       properties:
         content:
           type: string

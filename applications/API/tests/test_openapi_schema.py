@@ -7,6 +7,10 @@ Covers:
   SPECTACULAR_SETTINGS["TAGS"]
 - every path parameter appears in its path template, with no duplicates
 - documented responses match what selected endpoints actually return
+- examples match real response shapes (single-level pages, public insult
+  fields, no deprecated routes) and auth/parameters are documented
+- every v2 operation that can be throttled documents 429, and no other does
+- category names in response examples are lowercase, as they are stored
 """
 
 from __future__ import annotations
@@ -19,6 +23,8 @@ import yaml
 from django.conf import settings
 from django.core.management import call_command
 from django.test import SimpleTestCase
+from django.urls import resolve
+from rest_framework.views import APIView
 
 
 class OpenApiSchemaTests(SimpleTestCase):
@@ -105,6 +111,104 @@ class OpenApiSchemaTests(SimpleTestCase):
         ):
             with self.subTest(path=path):
                 self.assertIn("400", self.operations[("GET", path)]["responses"])
+
+    def _examples(self, method, path, code="200"):
+        content = self.operations[(method, path)]["responses"][code]["content"]
+        return content["application/json"].get("examples", {})
+
+    def test_list_examples_are_one_page_of_insult_objects(self):
+        # drf-spectacular wraps list examples in the page envelope itself; a
+        # page-shaped example would end up nested inside "results".
+        for path in (
+            "/api/v2.0.0/insults/",
+            "/api/v2.0.0/categories/{category_name}/insults/",
+            "/api/v2.0.0/insults/me/",
+        ):
+            examples = self._examples("GET", path)
+            self.assertTrue(examples, f"{path} has no example")
+            for name, example in examples.items():
+                with self.subTest(path=path, example=name):
+                    results = example["value"]["results"]
+                    self.assertTrue(results)
+                    for item in results:
+                        self.assertIsInstance(item, dict)
+                        self.assertIn("reference_id", item)
+                        self.assertNotIn("results", item)
+
+    def test_insult_examples_use_the_public_insult_fields(self):
+        public_fields = {
+            "content",
+            "reference_id",
+            "category",
+            "nsfw",
+            "status",
+            "added",
+            "by",
+        }
+        for method, path in (
+            ("GET", "/api/v2.0.0/insults/random/"),
+            ("GET", "/api/v2.0.0/insults/{reference_id}/"),
+        ):
+            for name, example in self._examples(method, path).items():
+                with self.subTest(path=path, example=name):
+                    self.assertEqual(set(example["value"]), public_fields)
+
+    def test_insult_lists_document_total_count_and_timestamp(self):
+        page = self.schema["components"]["schemas"]["PaginatedOptimizedInsultList"]
+        self.assertIn("total_count", page["properties"])
+        self.assertIn("timestamp", page["properties"])
+
+    def test_my_insults_requires_a_token(self):
+        op = self.operations[("GET", "/api/v2.0.0/insults/me/")]
+        self.assertEqual(op.get("security"), [{"TokenAuth": []}])
+
+    def test_reference_ids_documents_search(self):
+        op = self.operations[("GET", "/api/v2.0.0/insults/reference-ids/")]
+        self.assertIn("search", {p["name"] for p in op.get("parameters", [])})
+
+    def test_throttled_operations_document_429(self):
+        # A view that doesn't set its own throttle_classes inherits
+        # APIView's list, which Production fills with the anon and user
+        # throttles, so it can answer 429. Tests run with throttling off,
+        # so compare identity rather than contents.
+        for (method, path), op in self.operations.items():
+            if not path.startswith("/api/v2.0.0/"):
+                continue
+            view = resolve(re.sub(r"{\w+}", "x", path)).func.cls
+            throttled = view.throttle_classes is APIView.throttle_classes
+            with self.subTest(operation=(method, path), view=view.__name__):
+                self.assertEqual("429" in op["responses"], throttled)
+
+    def test_response_examples_use_lowercase_category_names(self):
+        def categories(value):
+            if isinstance(value, dict):
+                for key, item in value.items():
+                    if key == "category" and isinstance(item, str):
+                        yield item
+                    else:
+                        yield from categories(item)
+            elif isinstance(value, list):
+                for item in value:
+                    yield from categories(item)
+
+        for (method, path), op in self.operations.items():
+            for code, response in op["responses"].items():
+                for media in response.get("content", {}).values():
+                    for name, example in media.get("examples", {}).items():
+                        for category in categories(example["value"]):
+                            with self.subTest(
+                                operation=(method, path, code), example=name
+                            ):
+                                self.assertEqual(category, category.lower())
+
+    def test_examples_do_not_point_at_deprecated_routes(self):
+        legacy = re.compile(r"/api/(insults|insult|categories)/")
+        for (method, path), op in self.operations.items():
+            for code, response in op["responses"].items():
+                for media in response.get("content", {}).values():
+                    for name, example in media.get("examples", {}).items():
+                        with self.subTest(operation=(method, path, code), example=name):
+                            self.assertIsNone(legacy.search(str(example["value"])))
 
 
 class DocsRoutesNotCachedTests(SimpleTestCase):

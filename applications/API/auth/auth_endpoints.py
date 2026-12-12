@@ -6,6 +6,7 @@ Extends Djoser authentication views with proper OpenAPI schemas
 and documentation for token-based authentication.
 """
 
+from djoser.views import TokenCreateView as DjoserTokenCreateView
 from djoser.views import TokenDestroyView as DjoserTokenDestroyView
 from djoser.views import UserViewSet
 from drf_spectacular.utils import OpenApiResponse, extend_schema, extend_schema_view
@@ -26,6 +27,27 @@ class AccountViewSet(UserViewSet):
     set_username = None
     reset_username = None
     reset_username_confirm = None
+
+    # Sign-up and password reset send email; set_password checks the current
+    # password. They share the tight "auth" rate with login.
+    AUTH_SCOPED_ACTIONS = frozenset(
+        {"create", "set_password", "reset_password", "reset_password_confirm"}
+    )
+
+    @property
+    def throttle_scope(self):
+        # ScopedRateThrottle reads this on each request, after the action is
+        # known. Other actions (e.g. GET /auth/users/me/) get only the general
+        # limits.
+        if getattr(self, "action", None) in self.AUTH_SCOPED_ACTIONS:
+            return "auth"
+        return None
+
+
+class TokenCreateView(DjoserTokenCreateView):
+    """Djoser's login, with the tight "auth" rate against password guessing."""
+
+    throttle_scope = "auth"
 
 
 @extend_schema_view(

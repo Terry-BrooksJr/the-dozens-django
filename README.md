@@ -233,7 +233,8 @@ under `/api/v2.0.0/`; health probes and docs (`/api/ping/`, `/api/health/`,
 | `GET` | `/api/v2.0.0/insults/` | public |
 | `POST` | `/api/v2.0.0/insults/` | token |
 | `GET` | `/api/v2.0.0/insults/random/` | public |
-| `GET` | `/api/v2.0.0/insults/reference-ids/` | public |
+| `GET` | `/api/v2.0.0/insults/me/` | token |
+| `GET` | `/api/v2.0.0/insults/reference-ids/` (`?search=` to filter) | public |
 | `GET` | `/api/v2.0.0/insults/<reference_id>/` | public |
 | `PUT` / `PATCH` / `DELETE` | `/api/v2.0.0/insults/<reference_id>/` | token + owner |
 | `GET` | `/api/v2.0.0/categories/` | public |
@@ -248,7 +249,7 @@ Query params:
 
 - `category` — category key (e.g. `P`) or name (e.g. `Poor`), case-insensitive (optional)
 - `nsfw` — `true|false` (optional)
-- `page`, `page_size` — pagination
+- `page` — page number; pages hold 10 insults (`PAGE_SIZE`), and `page_size` is not supported
 
 Example:
 

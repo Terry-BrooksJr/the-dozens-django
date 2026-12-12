@@ -186,13 +186,13 @@ docker run -d -p 9555:9555 \
 | `/api/v2.0.0/insults/<reference_id>/` | Retrieve, update or delete one insult |
 | `/api/v2.0.0/categories/` | Available categories |
 | `/api/v2.0.0/reports/` | Report an insult for moderation |
-| `/graphql/` | GraphQL API with the GraphiQL playground |
+| `/graphql/` | GraphQL API (`POST`); the GraphiQL playground is at `/graphql/playground/` |
 | `/api/swagger/`, `/api/redoc/`, `/api/schema/` | OpenAPI 3 docs and schema |
 | `/api/health/`, `/api/ping/` | Health and liveness probes |
 | `/metrics` | Prometheus metrics (requires the bearer token) |
 | `/auth/` | Token auth: sign-up, login and logout (djoser) |
 
-Reads are public. Creating, updating and deleting insults requires `Authorization: Token <token>`, and you can only change insults you own. Anonymous requests are limited to 4 per minute and authenticated requests to 12 per minute.
+Reads are public. Creating, updating and deleting insults requires `Authorization: Token <token>`, and you can only change insults you own. Anonymous requests are limited to 60 per minute per IP address, and signed-in users to 120 per minute each. Log in, registration and password reset/change share a tighter 5 per minute, and joke reports (each opens a GitHub issue) 10 per hour. Random insults, reference IDs, health checks and docs aren't limited, and GET responses served from the page cache don't count.
 
 ## Running behind a reverse proxy
 
