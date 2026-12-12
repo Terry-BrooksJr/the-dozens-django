@@ -25,7 +25,7 @@ attrs==26.1.0
     #   referencing
 autoflake==2.4.0
     # via ariadne-codegen
-black==26.5.1
+black==26.12.0
     # via ariadne-codegen
 boto3==1.43.102
     # via the-dozens-django
@@ -33,7 +33,7 @@ botocore==1.43.102
     # via
     #   boto3
     #   s3transfer
-certifi==2026.7.22
+certifi==2026.11.20
     # via
     #   httpcore
     #   httpx
@@ -108,7 +108,7 @@ django-simple-history==3.13.0
     # via the-dozens-django
 django-storages==1.14.6
     # via the-dozens-django
-djangorestframework==3.18.1
+djangorestframework==3.18.3
     # via
     #   djangorestframework-simplejwt
     #   djoser
@@ -129,7 +129,7 @@ drf-spectacular-sidecar==2026.9.1
     # via the-dozens-django
 expiringdict==1.2.2
     # via launchdarkly-server-sdk
-filelock==4.0.3
+filelock==4.5.1
     # via huggingface-hub
 fsspec==2026.9.0
     # via huggingface-hub
@@ -572,7 +572,7 @@ rpds-py==2026.6.3
     #   referencing
 s3transfer==0.19.2
     # via boto3
-semver==3.1.0
+semver==3.2.1
     # via launchdarkly-server-sdk
 six==1.17.0
     # via
