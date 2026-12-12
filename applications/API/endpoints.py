@@ -47,6 +47,7 @@ from applications.API.errors import (
 )
 from applications.API.filters import InsultFilter
 from applications.API.models import Insult, InsultCategory, InsultReview, Theme
+from applications.API.pagination import InsultListPagination, MyInsultsPagination
 from applications.API.permissions import IsOwnerOrReadOnly
 from applications.API.serializers import (
     BaseInsultSerializer,
@@ -94,6 +95,7 @@ class InsultListBase(CachedResponseMixin, ListAPIView):
 
     lookup_field = "category"
     serializer_class = OptimizedInsultSerializer
+    pagination_class = InsultListPagination
     primary_model = Insult
     filter_backends = [DjangoFilterBackend]  # pyrefly: ignore
     cache_models = [InsultCategory]
@@ -252,7 +254,7 @@ class InsultListBase(CachedResponseMixin, ListAPIView):
             200: OpenApiResponse(
                 response=OptimizedInsultSerializer,
                 description="A page of insults.",
-                examples=[openapi.insult_page_example(openapi.INSULT)],
+                examples=[openapi.POOR_INSULT_LIST_EXAMPLE],
             ),
             **openapi.public_list_responses(),
         },
@@ -278,8 +280,7 @@ class InsultByCategoryEndpoint(InsultListBase):
       - `true` → only NSFW insults
       - `false` → only SFW insults
       - omitted → both are returned
-    - `page` *(int, optional)*: Page number for pagination
-    - `page_size` *(int, optional)*: Number of items per page
+    - `page` *(int, optional)*: Page number (10 insults per page)
     """
 
 
@@ -300,9 +301,7 @@ class InsultByCategoryEndpoint(InsultListBase):
             200: OpenApiResponse(
                 response=OptimizedInsultSerializer,
                 description="A page of insults.",
-                examples=[
-                    openapi.insult_page_example(openapi.INSULT, openapi.INSULT_POOR)
-                ],
+                examples=[openapi.INSULT_LIST_EXAMPLE],
             ),
             **openapi.public_list_responses(),
         },
@@ -459,10 +458,10 @@ class InsultDetailsEndpoint(CreateModelMixin, RetrieveUpdateDestroyAPIView):
 
     ## Endpoints
 
-    - `GET /api/insult/<reference_id>`: Retrieve insult
-    - `PUT /api/insult/<reference_id>`: Update insult *(owner only)*
-    - `PATCH /api/insult/<reference_id>`: Partially update insult *(owner only)*
-    - `DELETE /api/insult/<reference_id>`: Delete insult *(owner only)*
+    - `GET /api/v2.0.0/insults/<reference_id>/`: Retrieve insult
+    - `PUT /api/v2.0.0/insults/<reference_id>/`: Update insult *(owner only)*
+    - `PATCH /api/v2.0.0/insults/<reference_id>/`: Partially update insult *(owner only)*
+    - `DELETE /api/v2.0.0/insults/<reference_id>/`: Delete insult *(owner only)*
 
     ## Authentication
 
@@ -619,7 +618,7 @@ class RandomInsultEndpoint(GenericAPIView):
 
         ## Endpoint
 
-        - `GET /api/insults/random`
+        - `GET /api/v2.0.0/insults/random/`
 
         ## Query Parameters
 
@@ -732,21 +731,23 @@ class RandomInsultEndpoint(GenericAPIView):
                         value={
                             "help_text": (
                                 "Here is a list of all available Insult Categories. "
-                                "The API will accept either values and is case "
-                                "insensitive. Ex: `/api/insults/p` and "
-                                "`api/insults/POOR` will yield the same result"
+                                "Wherever the API takes a category, it accepts "
+                                "either the key or the name, case-insensitive. Ex: "
+                                "`/api/v2.0.0/categories/p/insults/` and "
+                                "`/api/v2.0.0/categories/POOR/insults/` return the "
+                                "same insults."
                             ),
                             "results": {
                                 "Yo Momma": {
                                     "theme_description": "Classic yo momma jokes.",
                                     "categories": {
                                         "F": {
-                                            "name": "Fat",
+                                            "name": "fat",
                                             "description": "",
                                             "count": 80,
                                         },
                                         "P": {
-                                            "name": "Poor",
+                                            "name": "poor",
                                             "description": "",
                                             "count": 134,
                                         },
@@ -795,7 +796,7 @@ class ListThemesAndCategoryEndpoint(CachedResponseMixin, GenericAPIView):
 
         ## Endpoint
 
-        - `GET /api/categories`
+        - `GET /api/v2.0.0/categories/`
 
         ## Features
 
@@ -831,7 +832,13 @@ class ListThemesAndCategoryEndpoint(CachedResponseMixin, GenericAPIView):
 
         return Response(
             {
-                "help_text": "Here is a list of all available Insult Categories. The API will accept either values and is case insensitive. Ex: `/api/insults/p` and `api/insults/POOR` will yield the same result",
+                "help_text": (
+                    "Here is a list of all available Insult Categories. Wherever "
+                    "the API takes a category, it accepts either the key or the "
+                    "name, case-insensitive. Ex: `/api/v2.0.0/categories/p/insults/` "
+                    "and `/api/v2.0.0/categories/POOR/insults/` return the same "
+                    "insults."
+                ),
                 "results": output,
             }
         )
@@ -897,10 +904,12 @@ class CreateInsultEndpoint(CreateAPIView):
         operation_id="list_reference_ids",
         summary="List active insult reference IDs",
         description=(
-            "A page of the reference IDs of every active insult, sorted so paging "
-            "is stable. Pass an ID to `GET /api/v2.0.0/insults/{reference_id}/` "
-            "for the full insult. Not rate limited."
+            "A page of the reference IDs of every active insult, 10 per page and "
+            "sorted so paging is stable. Narrow it with `search`. Pass an ID to "
+            "`GET /api/v2.0.0/insults/{reference_id}/` for the full insult. Not "
+            "rate limited."
         ),
+        parameters=[openapi.REFERENCE_ID_SEARCH_PARAM],
         responses={
             200: OpenApiResponse(
                 response=OpenApiTypes.OBJECT,
@@ -935,8 +944,8 @@ class ListReferenceIdsEndpoint(ListAPIView):
 
     ## Query Parameters
 
-    - ``page`` *(int, optional)*: Page number
-    - ``page_size`` *(int, optional)*: Results per page (``max`` for the maximum allowed)
+    - ``page`` *(int, optional)*: Page number (10 IDs per page)
+    - ``search`` *(str, optional)*: Only IDs containing this text, case-insensitive
 
     ## Notes
 
@@ -953,12 +962,16 @@ class ListReferenceIdsEndpoint(ListAPIView):
     serializer_class = OptimizedInsultSerializer
 
     def get_queryset(self):
-        """Return reference IDs of all public insults, ordered for stable paging."""
+        """Return public insults' reference IDs, ordered for stable paging.
+
+        ``?search=`` narrows them to IDs containing the text, ignoring case.
+        """
         if getattr(self, "swagger_fake_view", False):
             return Insult.objects.none()
-        return Insult.public.values_list("reference_id", flat=True).order_by(
-            "reference_id"
-        )
+        queryset = Insult.public.values_list("reference_id", flat=True)
+        if search := self.request.query_params.get("search", "").strip():
+            queryset = queryset.filter(reference_id__icontains=search)
+        return queryset.order_by("reference_id")
 
     def list(self, request, *args, **kwargs):
         """Return reference IDs as plain strings, paginated when requested."""
@@ -972,17 +985,21 @@ class ListReferenceIdsEndpoint(ListAPIView):
 @extend_schema_view(
     get=extend_schema(
         tags=["Insults"],
-        auth=[],
+        auth=[{"TokenAuth": []}],
         operation_id="list_user_content",
-        summary="List all content submitted by user regardless of insult status including Metadata such as number of reports, etc. ",
+        summary="List my submitted insults",
         description=(
-            "A page of the of every active insult, sorted so paging "
-            "is stable. rate limited."
+            "A page of every insult the authenticated user submitted, whatever "
+            "its status (pending, active, flagged, rejected or removed), with "
+            "moderation details: open report count, whether a moderator edited "
+            "it, and any reviewer notes. `status` is the label, e.g. "
+            "`Pending - New`."
         ),
         responses={
             200: OpenApiResponse(
                 response=MyInsultSerializer,
-                examples=[],
+                description="A page of the caller's insults.",
+                examples=[openapi.USER_CONTENT_LIST_EXAMPLE],
             ),
             401: StandardErrorResponses.UNAUTHORIZED,
             500: StandardErrorResponses.INTERNAL_SERVER_ERROR,
@@ -990,9 +1007,25 @@ class ListReferenceIdsEndpoint(ListAPIView):
     )
 )
 class UserContentManagementEndpoint(ListAPIView):
+    """
+    # My Insults
+
+    Every insult the authenticated user submitted, whatever its status, with
+    moderation details.
+
+    ## Endpoint
+
+    - `GET /api/v2.0.0/insults/me/` *(token required)*
+
+    ## Query Parameters
+
+    - `page` *(int, optional)*: Page number (10 insults per page)
+    """
+
     permission_classes = [IsAuthenticated]
     authentication_classes = [FlexibleTokenAuthentication]
     serializer_class = MyInsultSerializer
+    pagination_class = MyInsultsPagination
 
     def get_queryset(self):
         # Schema generation calls this with no real user.

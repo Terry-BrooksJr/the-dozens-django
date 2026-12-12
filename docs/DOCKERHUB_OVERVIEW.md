@@ -186,13 +186,13 @@ docker run -d -p 9555:9555 \
 | `/api/v2.0.0/insults/<reference_id>/` | Retrieve, update or delete one insult |
 | `/api/v2.0.0/categories/` | Available categories |
 | `/api/v2.0.0/reports/` | Report an insult for moderation |
-| `/graphql/` | GraphQL API with the GraphiQL playground |
+| `/graphql/` | GraphQL API (`POST`); the GraphiQL playground is at `/graphql/playground/` |
 | `/api/swagger/`, `/api/redoc/`, `/api/schema/` | OpenAPI 3 docs and schema |
 | `/api/health/`, `/api/ping/` | Health and liveness probes |
 | `/metrics` | Prometheus metrics (requires the bearer token) |
 | `/auth/` | Token auth: sign-up, login and logout (djoser) |
 
-Reads are public. Creating, updating and deleting insults requires `Authorization: Token <token>`, and you can only change insults you own. Anonymous requests are limited to 4 per minute and authenticated requests to 12 per minute.
+Reads are public. Creating, updating and deleting insults requires `Authorization: Token <token>`, and you can only change insults you own. Anonymous requests are limited to 4 per minute on most endpoints (random insults, reference IDs, health checks and docs aren't limited). The `Production` settings define a 12-per-minute rate for authenticated users, but don't enable `UserRateThrottle`, so it isn't enforced.
 
 ## Running behind a reverse proxy
 

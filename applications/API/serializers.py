@@ -646,34 +646,15 @@ class BulkInsultSerializer(serializers.ListSerializer):
 @extend_schema_serializer(
     examples=[
         OpenApiExample(
-            "My Insults List Example",
-            summary="List of User's Insults",
-            description="Shows a simplified list of insults created by the user",
-            value=[
-                {
-                    "reference_id": "GIGGLE_Nzk1",
-                    "category": "One-Off/Unique",
-                    "content": "Yo momma is so bald... you can see what''s on her mind.",
-                    "status": "Active",
-                    "reports_count": 0,
-                },
-                {
-                    "reference_id": "CACKLE_Xy12",
-                    "category": "Stupid",
-                    "content": "Yo momma so stupid, she went to the dentist to get Bluetooth.",
-                    "status": "Pending",
-                    "reports_count": 2,
-                },
-            ],
-            response_only=True,
-        ),
-        OpenApiExample(
-            "Create or Modify an Insult Example",
-            summary="Create New Insult",
-            description="Example request for creating a new insult",
+            "Modify an Insult Example",
+            summary="Edit an insult",
+            description=(
+                "Example request body for editing your own insult. Editing an "
+                "active insult sends it back to review."
+            ),
             value={
-                "category": "Poor",
-                "content": "Your code is like a maze - confusing and full of dead ends",
+                "category": "poor",
+                "content": "Yo momma is so poor she can't even pay attention.",
                 "nsfw": False,
             },
             request_only=True,
@@ -681,17 +662,12 @@ class BulkInsultSerializer(serializers.ListSerializer):
     ]
 )
 class OptimizedInsultSerializer(BaseInsultSerializer):
-    """Performance-optimized insult serializer.
+    """An insult as the public endpoints return it.
 
-    Enhanced serializer for bulk operations with caching,
-       "reference_id",
-            "status",
-            "reports_count",
-            "is_admin_modified",
-            "modified_content",
-            "reviewer_notes",
-            "theme",
-            "last_modified",    prefetching, and optimized fimc ld selection.
+    Used by the list, detail and random endpoints. `status` is the one-letter
+    status code (`A` = Active), `added` is a relative time and `by` is the
+    submitter's display name. Optimized for bulk serialization with caching,
+    prefetching and a minimal field selection.
     """
 
     # Optimization settings

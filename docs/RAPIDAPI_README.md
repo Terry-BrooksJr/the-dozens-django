@@ -22,7 +22,7 @@ paginated API to work with.
 ## Base URL
 
 ```
-https://yo-momma.io/api/v2.0.0/
+https://api.yo-momma.io/api/v2.0.0/
 ```
 
 Resource endpoints are versioned under `/api/v2.0.0/`. Health checks and docs
@@ -41,8 +41,10 @@ Include your token in every authenticated request:
 Authorization: Token YOUR_API_TOKEN_HERE
 ```
 
-Tokens are issued at account registration. See the `/auth/` endpoints for full account
-and token management.
+To get a token, register once with `POST /auth/users/` (`username`, `email`,
+`password`), then log in with `POST /auth/token/login/` (`username`, `password`).
+The response is `{"auth_token": "..."}`. `POST /auth/token/logout/` deletes the
+token. A bare `Authorization: <token>` header (without `Token `) is also accepted.
 
 ---
 
@@ -53,7 +55,8 @@ and token management.
 | `GET` | `/api/v2.0.0/insults/` | No | List insults (filter with `?category=`, `?nsfw=`) |
 | `POST` | `/api/v2.0.0/insults/` | **Yes** | Submit a new insult |
 | `GET` | `/api/v2.0.0/insults/random/` | No | Fetch one random insult |
-| `GET` | `/api/v2.0.0/insults/reference-ids/` | No | List all active reference IDs |
+| `GET` | `/api/v2.0.0/insults/me/` | **Yes** | List your own submissions, whatever their status |
+| `GET` | `/api/v2.0.0/insults/reference-ids/` | No | List active reference IDs, 10 per page (`?search=` filters them) |
 | `GET` | `/api/v2.0.0/insults/{reference_id}/` | No | Look up a specific insult |
 | `PUT` | `/api/v2.0.0/insults/{reference_id}/` | **Yes** (owner) | Replace an insult |
 | `PATCH` | `/api/v2.0.0/insults/{reference_id}/` | **Yes** (owner) | Partially update an insult |
@@ -61,9 +64,13 @@ and token management.
 | `GET` | `/api/v2.0.0/categories/` | No | List all categories and themes |
 | `GET` | `/api/v2.0.0/categories/{category}/insults/` | No | Browse insults in one category |
 | `POST` | `/api/v2.0.0/reports/` | No | Flag a joke for review |
+| `POST` | `/auth/users/` | No | Register an account |
+| `POST` | `/auth/token/login/` | No | Exchange username and password for a token |
+| `POST` | `/auth/token/logout/` | **Yes** | Delete your token |
 | `GET` | `/api/health/` | No | Service health check |
 
-> A **GraphQL** endpoint is also available at `/graphql/` for flexible querying.
+> A read-only **GraphQL** API is also available: send queries to `POST /graphql/`, or
+> explore it in the browser at `/graphql/playground/`.
 
 ---
 
@@ -98,7 +105,7 @@ Request and response bodies are unchanged except where noted.
 | Parameter | Type | Required | Description |
 |-----------|------|----------|-------------|
 | `nsfw` | boolean | No | `true` = explicit only · `false` = clean only · omit = both |
-| `category` | string | No | Filter by category key (e.g., `fat`) or full name (e.g., `Fat`) |
+| `category` | string | No | Filter by category key (e.g., `F`) or name (e.g., `fat`), case-insensitive; unknown → `400` |
 
 ### `GET /api/v2.0.0/insults/` and `GET /api/v2.0.0/categories/{category}/insults/`
 
@@ -106,20 +113,23 @@ Request and response bodies are unchanged except where noted.
 |-----------|------|----------|-------------|
 | `category` | string | No | `/api/v2.0.0/insults/` only: category key or name, case-insensitive |
 | `nsfw` | boolean | No | Same as above |
-| `page` | integer | No | Page number (default: 1) |
-| `page_size` | integer | No | Results per page (default: 20) |
+| `page` | integer | No | Page number (default: 1). Pages hold 10 insults; `page_size` is not supported |
 
 ---
 
 ## Reference IDs
 
-Every insult carries a stable, human-readable **reference ID** — for example:
+Every insult carries a stable **reference ID**: a prefix (`GIGGLE`, `CHUCKLE`, `SNORT`,
+`SNICKER` or `CACKLE`), an underscore and an encoded number. For example:
 
 ```
-GIGGLE-00042
-CHUCKLE-00015
-SNORT-00301
+GIGGLE_Mg==
+CHUCKLE_Nzkw
+SNORT_OTMx
 ```
+
+`GET /api/v2.0.0/insults/reference-ids/` lists them, 10 per page. Add `?search=` to keep
+only IDs containing some text (case-insensitive), e.g. for an autocomplete field.
 
 Use reference IDs to bookmark specific jokes, build shareable permalinks, or implement
 recommendation flows without exposing internal database keys.
@@ -132,25 +142,34 @@ recommendation flows without exposing internal database keys.
 
 ```json
 {
-  "reference_id": "GIGGLE-00042",
   "content": "Yo momma is so fat she rolled over 4 quarters and made a dollar.",
-  "category": "Fat",
+  "reference_id": "GIGGLE_Mg==",
+  "category": "fat",
   "nsfw": false,
-  "added_by": "Mike R.",
-  "added_on": "2 years ago"
+  "status": "A",
+  "added": "2 years ago",
+  "by": "Mike R."
 }
 ```
+
+`status` is the status code (`A` = Active), `added` is relative to now, and `by` is the
+submitter. Creating an insult returns a different shape: `added_by`, `added_on` and a
+status label such as `Pending - New`.
 
 ### Paginated list
 
 ```json
 {
-  "count": 312,
-  "next": "https://yo-momma.io/api/v2.0.0/insults/?category=fat&page=2",
+  "count": 34,
+  "next": "https://api.yo-momma.io/api/v2.0.0/insults/?category=fat&page=2",
   "previous": null,
-  "results": [ ... ]
+  "results": [ ... ],
+  "total_count": 34,
+  "timestamp": "2026-10-16T10:04:39.652156+00:00"
 }
 ```
+
+Pages hold 10 insults. The insult lists also return `total_count` and `timestamp`.
 
 ### Error response
 
@@ -170,13 +189,15 @@ All errors follow a consistent shape:
 
 | Code | Meaning |
 |------|---------|
-| `200` | Success |
+| `200` | Success (including `PUT` / `PATCH` updates, which return the insult) |
 | `201` | Resource created |
-| `204` | Success, no content (update / delete) |
-| `400` | Bad request — invalid input |
+| `204` | Success, no content (`DELETE`, logout) |
+| `400` | Bad request — invalid input, or an unknown category |
 | `401` | Authentication required |
 | `403` | Forbidden — you don't own this resource |
-| `404` | Resource not found |
+| `404` | Resource not found, or not visible to you (only active insults and your own are) |
+| `409` | Conflict — the insult is pending review, rejected or removed, so it can't be edited (you can still delete it) |
+| `422` | Report was valid, but the review ticket couldn't be opened; retry later |
 | `429` | Rate limit exceeded |
 | `500` | Internal server error |
 
@@ -188,7 +209,7 @@ All errors follow a consistent shape:
 
 **cURL**
 ```bash
-curl -X GET "https://yo-momma.io/api/v2.0.0/insults/random/?nsfw=false"
+curl -X GET "https://api.yo-momma.io/api/v2.0.0/insults/random/?nsfw=false"
 ```
 
 **Python**
@@ -196,7 +217,7 @@ curl -X GET "https://yo-momma.io/api/v2.0.0/insults/random/?nsfw=false"
 import requests
 
 response = requests.get(
-    "https://yo-momma.io/api/v2.0.0/insults/random/",
+    "https://api.yo-momma.io/api/v2.0.0/insults/random/",
     params={"nsfw": "false"}
 )
 joke = response.json()
@@ -206,7 +227,7 @@ print(joke["content"])
 **JavaScript (fetch)**
 ```javascript
 const response = await fetch(
-  "https://yo-momma.io/api/v2.0.0/insults/random/?nsfw=false"
+  "https://api.yo-momma.io/api/v2.0.0/insults/random/?nsfw=false"
 );
 const joke = await response.json();
 console.log(joke.content);
@@ -218,7 +239,7 @@ console.log(joke.content);
 
 **cURL**
 ```bash
-curl -X GET "https://yo-momma.io/api/v2.0.0/insults/?category=poor&nsfw=false&page=1"
+curl -X GET "https://api.yo-momma.io/api/v2.0.0/insults/?category=poor&nsfw=false&page=1"
 ```
 
 **Python**
@@ -226,7 +247,7 @@ curl -X GET "https://yo-momma.io/api/v2.0.0/insults/?category=poor&nsfw=false&pa
 import requests
 
 response = requests.get(
-    "https://yo-momma.io/api/v2.0.0/insults/",
+    "https://api.yo-momma.io/api/v2.0.0/insults/",
     params={"category": "poor", "nsfw": "false", "page": 1}
 )
 data = response.json()
@@ -237,7 +258,7 @@ for joke in data["results"]:
 **JavaScript (fetch)**
 ```javascript
 const res = await fetch(
-  "https://yo-momma.io/api/v2.0.0/insults/?category=poor&nsfw=false&page=1"
+  "https://api.yo-momma.io/api/v2.0.0/insults/?category=poor&nsfw=false&page=1"
 );
 const { results } = await res.json();
 results.forEach(j => console.log(j.reference_id, "—", j.content));
@@ -249,14 +270,14 @@ results.forEach(j => console.log(j.reference_id, "—", j.content));
 
 **cURL**
 ```bash
-curl -X GET "https://yo-momma.io/api/v2.0.0/insults/GIGGLE-00042/"
+curl -X GET "https://api.yo-momma.io/api/v2.0.0/insults/CHUCKLE_Nzkw/"
 ```
 
 **Python**
 ```python
 import requests
 
-response = requests.get("https://yo-momma.io/api/v2.0.0/insults/GIGGLE-00042/")
+response = requests.get("https://api.yo-momma.io/api/v2.0.0/insults/CHUCKLE_Nzkw/")
 print(response.json())
 ```
 
@@ -267,7 +288,7 @@ print(response.json())
 **cURL**
 ```bash
 # Set DOZENS_API_TOKEN in your environment first; never paste the token inline.
-curl -X POST "https://yo-momma.io/api/v2.0.0/insults/" \
+curl -X POST "https://api.yo-momma.io/api/v2.0.0/insults/" \
   -H "Authorization: Token ${DOZENS_API_TOKEN}" \
   -H "Content-Type: application/json" \
   -d '{
@@ -288,7 +309,7 @@ payload = {
     "nsfw": False,
 }
 response = requests.post(
-    "https://yo-momma.io/api/v2.0.0/insults/",
+    "https://api.yo-momma.io/api/v2.0.0/insults/",
     json=payload,
     headers=headers
 )
@@ -297,7 +318,7 @@ print(response.status_code, response.json())
 
 **JavaScript (fetch)**
 ```javascript
-const response = await fetch("https://yo-momma.io/api/v2.0.0/insults/", {
+const response = await fetch("https://api.yo-momma.io/api/v2.0.0/insults/", {
   method: "POST",
   headers: {
     "Authorization": "Token YOUR_API_TOKEN_HERE",
@@ -319,18 +340,24 @@ console.log(data);
 
 ```graphql
 query {
-  insults(category: "fat", nsfw: false, first: 5) {
+  insultsByCategory(category: "F", offset: 0, limit: 5) {
     totalCount
     items {
       referenceId
       content
-      category
+      nsfw
     }
   }
 }
 ```
 
-Playground available at: `https://yo-momma.io/graphql/`
+Send queries as `POST https://api.yo-momma.io/graphql/` with a JSON body `{"query": "..."}`.
+The available queries are `randomInsult(category)`, `insultById(referenceId)`,
+`insultsByCategory(category, offset, limit)`, `insultsByStatus(status, offset, limit)` and
+`insultsByClassification(nsfw, offset, limit)`. GraphQL takes the category **key** (`F`),
+not the name. The API is read-only (no mutations).
+
+Playground available at: `https://api.yo-momma.io/graphql/playground/`
 
 ---
 
@@ -340,26 +367,29 @@ Jokes are organized into **categories** grouped under broader **themes**. Fetch 
 full taxonomy at any time:
 
 ```bash
-curl -X GET "https://yo-momma.io/api/v2.0.0/categories/"
+curl -X GET "https://api.yo-momma.io/api/v2.0.0/categories/"
 ```
 
-Use either the category **key** (e.g., `F`) or the full **name** (e.g., `Fat`) in any
-endpoint — both are accepted interchangeably.
+Use either the category **key** (e.g., `F`) or the **name** (e.g., `fat`) in any REST
+endpoint. Both are accepted, case-insensitive. (GraphQL takes the key only.)
 
 ---
 
 ## Content & Moderation
 
 All submitted insults enter a **moderation queue** before becoming publicly visible.
-The moderation pipeline uses the following status flags:
+Editing an active insult sends it back to the queue. The moderation pipeline uses the
+following statuses (code and label):
 
-| Status | Meaning |
-|--------|---------|
-| `Active` | Visible to all users |
-| `Pending` | Awaiting moderator review |
-| `Rejected` | Declined — does not meet guidelines |
-| `Flagged` | Reported by community, under review |
-| `Removed` | Soft-deleted, no longer visible |
+| Code | Label | Meaning |
+|------|-------|---------|
+| `A` | `Active` | Visible to all users |
+| `P` | `Pending - New` | Awaiting moderator review |
+| `R` | `Rejected` | Declined — does not meet guidelines |
+| `F` | `Flagged for Review` | Reported by community, under review |
+| `X` | `Inactive/Removed` | Removed, no longer visible |
+
+`GET /api/v2.0.0/insults/me/` lists your own submissions with their status, whatever it is.
 
 Community members can flag any joke through the `POST /api/v2.0.0/reports/` endpoint without
 requiring an account.
@@ -368,11 +398,14 @@ requiring an account.
 
 ## Rate Limiting
 
-Rate limits are enforced per API key. When exceeded the API returns `429 Too Many Requests`:
+Anonymous requests are limited to **4 per minute** on most endpoints. Fetching a
+random insult, listing reference IDs, the health checks and the docs are not limited.
+If you call the API through RapidAPI, your plan's per-key limits apply as well. When a
+limit is exceeded the API returns `429 Too Many Requests`:
 
 ```json
 {
-  "detail": "Yo momma so slow, she hit the rate limit before she even got started.",
+  "detail": "Request was throttled. Expected available in 60 seconds.",
   "code": "throttled",
   "status_code": 429
 }
@@ -386,10 +419,10 @@ Retry after the interval specified in the `Retry-After` response header.
 
 | Resource | URL |
 |----------|-----|
-| Interactive Swagger UI | `https://yo-momma.io/api/swagger/` |
-| ReDoc Reference | `https://yo-momma.io/api/redoc/` |
-| GraphQL Playground | `https://yo-momma.io/graphql/` |
-| OpenAPI Schema (JSON) | `https://yo-momma.io/api/schema/` |
+| Interactive Swagger UI | `https://api.yo-momma.io/api/swagger/` |
+| ReDoc Reference | `https://api.yo-momma.io/api/redoc/` |
+| GraphQL Playground | `https://api.yo-momma.io/graphql/playground/` |
+| OpenAPI Schema (YAML; add `?format=json` for JSON) | `https://api.yo-momma.io/api/schema/` |
 | GitHub Repository | `https://github.com/Terry-BrooksJr/the-dozens-django` |
 
 ---
