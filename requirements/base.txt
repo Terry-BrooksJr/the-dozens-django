@@ -64,7 +64,7 @@ defusedxml==0.7.1
     # via
     #   python3-openid
     #   social-auth-core
-django==6.0.8
+django==6.0.11
     # via
     #   crispy-bootstrap5
     #   django-configurations
