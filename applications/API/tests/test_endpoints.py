@@ -355,16 +355,17 @@ class EndpointTests(APITestCase):
         self.assertEqual(resp.status_code, status.HTTP_400_BAD_REQUEST)
         self.assertEqual(_count("400"), before_400 + 1)
 
-        with (
-            patch(
-                "applications.API.endpoints.BaseInsultSerializer.resolve_category",
-                side_effect=RuntimeError("db down"),
-            ),
-            self.assertRaises(RuntimeError),
+        # yo_momma_exception_handler (every configuration) turns an
+        # unhandled exception into a 500 response rather than letting it
+        # propagate; the request must still be counted as a 500.
+        with patch(
+            "applications.API.endpoints.BaseInsultSerializer.resolve_category",
+            side_effect=RuntimeError("db down"),
         ):
-            self.get_view_response(
+            resp = self.get_view_response(
                 RandomInsultEndpoint, "/api/insults/random?category=P"
             )
+        self.assertEqual(resp.status_code, status.HTTP_500_INTERNAL_SERVER_ERROR)
         self.assertEqual(_count("500"), before_500 + 1)
 
     def get_view_response(self, view_class, path):

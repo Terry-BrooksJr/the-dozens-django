@@ -36,7 +36,9 @@ PROMETHEUS_BASE_DIR = os.environ.setdefault(
     "DOZENS_PROMETHEUS_BASE_DIR",
     os.environ.get("PROMETHEUS_MULTIPROC_DIR")
     or os.path.join(
-        "/dev/shm" if os.path.isdir("/dev/shm") else tempfile.gettempdir(),
+        # A per-master subdirectory is created under this base (see above),
+        # so the shared location is never written to directly.
+        "/dev/shm" if os.path.isdir("/dev/shm") else tempfile.gettempdir(),  # nosec B108
         "dozens-prometheus",
     ),
 )

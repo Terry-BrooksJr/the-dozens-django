@@ -900,7 +900,7 @@ paths:
               examples:
                 Token:
                   value:
-                    auth_token: 9944b09199c62bcf9418ad846dd0e4bbdfc6ee4b
+                    auth_token: <your-api-token>
           description: The account's API token.
         '400':
           description: Wrong username or password.

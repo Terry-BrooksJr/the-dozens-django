@@ -11,7 +11,6 @@ import random
 import time
 
 from django.contrib.auth import get_user_model
-from django.core import serializers as core_serializer
 from django.core.exceptions import EmptyResultSet
 from django.db import connection
 from django.db.models import Count, Q, QuerySet
@@ -575,9 +574,10 @@ class RandomInsultEndpoint(GenericAPIView):
         Counted here rather than in ``get()`` because DRF authenticates,
         checks permissions and throttles in ``initial()``, before ``get()``
         runs: a bad token is turned into a 401/403 response inside
-        ``super().dispatch()`` and would otherwise never be counted. An
-        unhandled exception propagates out of ``super().dispatch()`` and is
-        counted as a 500 in ``finally``.
+        ``super().dispatch()`` and would otherwise never be counted. The
+        API's exception handler turns an unhandled exception into a 500
+        response; if one ever propagates instead, ``finally`` still counts it
+        as a 500.
         """
         self._sql_stats = {"query_count": 0, "total_ms": 0.0, "slowest_ms": 0.0}
         status_label = "500"
@@ -981,10 +981,16 @@ class UserContentManagementEndpoint(ListAPIView):
     authentication_classes = [FlexibleTokenAuthentication]
     serializer_class = MyInsultSerializer
 
+    def get_queryset(self):
+        # Schema generation calls this with no real user.
+        if getattr(self, "swagger_fake_view", False):
+            return Insult.objects.none()
+        return Insult.objects.filter(added_by=self.request.user)
+
     def get(self, request, *args, **kwargs):
         if not self.request.user.is_authenticated or self.request.user.is_anonymous:
             return Response(status=401)
-        qs = Insult.objects.filter(added_by=self.request.user)
+        qs = self.get_queryset()
         page = self.paginate_queryset(qs)
         serializer = self.get_serializer(page, many=True)
         if page is not None:

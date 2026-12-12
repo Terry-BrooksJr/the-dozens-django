@@ -197,7 +197,7 @@ class DjoserUserViewSetScheme(OpenApiViewExtension):
                 responses={204: _NO_CONTENT},
             ),
         )
-        class DocumentedUserViewSet(self.target_class):
+        class DocumentedUserViewSet(self.target_class):  # pylint: disable=inherit-non-class
             pass
 
         return DocumentedUserViewSet
@@ -232,7 +232,7 @@ class DjoserTokenCreateViewScheme(OpenApiViewExtension):
                             OpenApiExample(
                                 "Token",
                                 value={
-                                    "auth_token": "9944b09199c62bcf9418ad846dd0e4bbdfc6ee4b"
+                                    "auth_token": "<your-api-token>"
                                 },
                                 response_only=True,
                             )
@@ -242,7 +242,9 @@ class DjoserTokenCreateViewScheme(OpenApiViewExtension):
                 },
             )
         )
-        class DocumentedTokenCreateView(self.target_class):
+        # target_class is the view class this extension wraps (a class at
+        # runtime); pylint can't infer that from drf-spectacular's typing.
+        class DocumentedTokenCreateView(self.target_class):  # pylint: disable=inherit-non-class
             pass
 
         return DocumentedTokenCreateView
@@ -268,7 +270,7 @@ class SpectacularSchemaViewScheme(OpenApiViewExtension):
                 ),
             )
         )
-        class DocumentedSchemaView(self.target_class):
+        class DocumentedSchemaView(self.target_class):  # pylint: disable=inherit-non-class
             pass
 
         return DocumentedSchemaView

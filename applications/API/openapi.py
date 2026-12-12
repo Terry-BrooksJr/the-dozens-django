@@ -13,8 +13,6 @@ create responses come from ``CreateInsultSerializer`` (``added_by``/
 
 from __future__ import annotations
 
-from http.client import UNAUTHORIZED
-
 from drf_spectacular.utils import (
     OpenApiExample,
     OpenApiParameter,
