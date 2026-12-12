@@ -993,9 +993,10 @@ class ListReferenceIdsEndpoint(ListAPIView):
         description=(
             "A page of every insult the authenticated user submitted, whatever "
             "its status (pending, active, flagged, rejected or removed), with "
-            "moderation details: open report count, whether a moderator edited "
-            "it, and any reviewer notes. `status` is the label, e.g. "
-            "`Pending - New`."
+            "moderation details: `reports_count`, the reports on record against "
+            "it (a resolved report counts until it is deleted), whether a "
+            "moderator edited it, and any reviewer notes. `status` is the "
+            "label, e.g. `Pending - New`."
         ),
         responses={
             200: OpenApiResponse(

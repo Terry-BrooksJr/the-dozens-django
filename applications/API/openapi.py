@@ -110,7 +110,7 @@ INSULT_POOR = {
 
 CREATED_INSULT = {
     "reference_id": "GIGGLE_Mw==",
-    "category": "Fat",
+    "category": "fat",
     "content": "Yo momma is so slow she got a speeding ticket in 2031.",
     "nsfw": False,
     "status": "Pending - New",

@@ -17,6 +17,7 @@ Covers:
 - each signed-in user has their own allowance
 - the random-insult endpoint stays unthrottled, signed in or not
 - a response served from the page cache doesn't use up the allowance
+- a 429 exposes Retry-After to cross-origin JavaScript (CORS)
 """
 
 from __future__ import annotations
@@ -121,6 +122,18 @@ class RateLimitTests(APITestCase):
         )
         self.assertEqual(response.status_code, status.HTTP_429_TOO_MANY_REQUESTS)
         self.assertIn("Retry-After", response.headers)
+
+    def test_browsers_can_read_retry_after(self):
+        # Cross-origin JavaScript only sees response headers outside the CORS
+        # safelist when Access-Control-Expose-Headers names them.
+        self._statuses(4)
+
+        response = self.client.get(
+            f"{CATEGORIES}?n=over", HTTP_ORIGIN="https://yo-momma.io"
+        )
+        self.assertEqual(response.status_code, status.HTTP_429_TOO_MANY_REQUESTS)
+        self.assertIn("Retry-After", response.headers)
+        self.assertIn("Retry-After", response.headers["Access-Control-Expose-Headers"])
 
     def test_each_signed_in_user_has_their_own_allowance(self):
         self._statuses(13, token=self.alice_token)

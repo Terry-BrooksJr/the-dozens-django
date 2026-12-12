@@ -10,6 +10,7 @@ Covers:
 - examples match real response shapes (single-level pages, public insult
   fields, no deprecated routes) and auth/parameters are documented
 - every v2 operation that can be throttled documents 429, and no other does
+- category names in response examples are lowercase, as they are stored
 """
 
 from __future__ import annotations
@@ -177,6 +178,28 @@ class OpenApiSchemaTests(SimpleTestCase):
             throttled = view.throttle_classes is APIView.throttle_classes
             with self.subTest(operation=(method, path), view=view.__name__):
                 self.assertEqual("429" in op["responses"], throttled)
+
+    def test_response_examples_use_lowercase_category_names(self):
+        def categories(value):
+            if isinstance(value, dict):
+                for key, item in value.items():
+                    if key == "category" and isinstance(item, str):
+                        yield item
+                    else:
+                        yield from categories(item)
+            elif isinstance(value, list):
+                for item in value:
+                    yield from categories(item)
+
+        for (method, path), op in self.operations.items():
+            for code, response in op["responses"].items():
+                for media in response.get("content", {}).values():
+                    for name, example in media.get("examples", {}).items():
+                        for category in categories(example["value"]):
+                            with self.subTest(
+                                operation=(method, path, code), example=name
+                            ):
+                                self.assertEqual(category, category.lower())
 
     def test_examples_do_not_point_at_deprecated_routes(self):
         legacy = re.compile(r"/api/(insults|insult|categories)/")

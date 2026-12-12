@@ -425,6 +425,10 @@ class Base(Configuration):
     )
 
     MIDDLEWARE = values.ListValue(_MIDDLEWARE_CORE, environ=False)
+    # Browsers hide response headers outside the CORS safelist from
+    # cross-origin JavaScript; expose Retry-After so clients can back off
+    # after a 429.
+    CORS_EXPOSE_HEADERS = values.ListValue(["Retry-After"], environ=False)
 
     DATABASES = values.DictValue(_postgres_databases())
     # SECTION Start - Static files & Templates

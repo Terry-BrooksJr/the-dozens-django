@@ -415,7 +415,7 @@ paths:
                 CreatedInsult:
                   value:
                     reference_id: GIGGLE_Mw==
-                    category: Fat
+                    category: fat
                     content: Yo momma is so slow she got a speeding ticket in 2031.
                     nsfw: false
                     status: Pending - New
@@ -647,7 +647,8 @@ paths:
       operationId: list_user_content
       description: 'A page of every insult the authenticated user submitted, whatever
         its status (pending, active, flagged, rejected or removed), with moderation
-        details: open report count, whether a moderator edited it, and any reviewer
+        details: `reports_count`, the reports on record against it (a resolved report
+        counts until it is deleted), whether a moderator edited it, and any reviewer
         notes. `status` is the label, e.g. `Pending - New`.'
       summary: List my submitted insults
       parameters:
