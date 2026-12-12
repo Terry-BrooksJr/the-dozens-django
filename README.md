@@ -165,6 +165,26 @@ Common tasks (see full list with `task`):
 
 > Nearly every task now wraps its command in `doppler run -t "${DOPPLER_TOKEN}" -- ...`, so `DOPPLER_TOKEN` must be set (see [Environment](#environment)) even for local/dev runs.
 
+### Updating dependencies
+
+`uv.lock` is the source of truth. The files in `requirements/` are generated from it by `task freeze`. Never edit them by hand: CI installs from `uv.lock` (`uv sync`), while `.deploy/Dockerfile` installs `requirements/base.txt` with `pip install --no-deps`. A hand edit would therefore ship a version CI never tested, and with no resolver check.
+
+To bump a package (including fixing a security alert):
+
+```bash
+uv lock --upgrade-package <name>   # repeat -P/--upgrade-package for several
+task freeze                        # regenerate requirements/base, dev and test
+```
+
+Commit `pyproject.toml` (if changed), `uv.lock` and `requirements/*.txt` together.
+
+Dependabot "pip" PRs that touch only `requirements/*.txt` don't follow this flow. Don't merge them as they are: apply the bump through `uv lock` instead and close the Dependabot PR.
+
+Known constraints:
+
+- **OpenTelemetry** isn't a direct dependency. It comes from `launchdarkly-observability`, which pins `opentelemetry-api`/`opentelemetry-sdk` and `opentelemetry-instrumentation` to exact versions (1.34.1 / 0.55b1 as of 1.4.1). Don't bump OpenTelemetry packages on their own; upgrade `launchdarkly-observability` instead. Open alerts CVE-2026-126360 and CVE-2026-114603 (`traceparent`/`tracestate` parsing, fixed in `opentelemetry-api` 1.45.2) wait on a LaunchDarkly release that allows 1.45.2. Until then, gunicorn's default 8,190-byte header limit caps the input size.
+- **Django** stays below 6.1 because django-prometheus 2.5.0 requires it.
+
 ## Configuration
 
 - **Settings** are in `core/settings.py`. Adjust DB/cache backends as needed.
