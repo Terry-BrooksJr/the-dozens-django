@@ -24,10 +24,10 @@
     {
       "collapsed": false,
       "gridPos": {
-        "h": 1,
-        "w": 24,
         "x": 0,
-        "y": 0
+        "y": 0,
+        "w": 24,
+        "h": 1
       },
       "id": 100,
       "panels": [],
@@ -219,7 +219,7 @@
             "type": "prometheus",
             "uid": "bfxuyyd2fdqtcf"
           },
-          "expr": "100 * sum(rate(dozens_api_django_http_responses_total_by_status_total{job=\"api\",status=~\"5..\"}[5m])) / clamp_min(sum(rate(dozens_api_django_http_responses_total_by_status_total{job=\"api\"}[5m])), 1)",
+          "expr": "100 * sum(rate(dozens_api_django_http_responses_total_by_status_total{job=\"api\",status=~\"5..\"}[5m])) / (sum(rate(dozens_api_django_http_responses_total_by_status_total{job=\"api\"}[5m])) > 0)",
           "legendFormat": "5xx %",
           "refId": "A"
         }
@@ -353,7 +353,7 @@
             "type": "prometheus",
             "uid": "bfxuyyd2fdqtcf"
           },
-          "expr": "sum(rate(dozens_api_django_cache_get_hits_total{job=\"api\"}[5m])) / clamp_min(sum(rate(dozens_api_django_cache_get_total{job=\"api\"}[5m])), 1)",
+          "expr": "sum(rate(dozens_api_django_cache_get_hits_total{job=\"api\"}[5m])) / (sum(rate(dozens_api_django_cache_get_total{job=\"api\"}[5m])) > 0)",
           "legendFormat": "hit ratio",
           "refId": "A"
         }
@@ -362,12 +362,274 @@
       "type": "gauge"
     },
     {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "bfxuyyd2fdqtcf"
+      },
+      "description": "Migrations Django knows about but has not applied. Anything above 0 after a deploy means the migrate step was skipped or failed.",
+      "type": "stat",
+      "title": "Unapplied Database Migrations",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "red",
+                "value": 1
+              }
+            ]
+          },
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "background",
+        "graphMode": "area",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "auto"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "bfxuyyd2fdqtcf"
+          },
+          "expr": "sum(dozens_api_django_migrations_unapplied_total{job=\"api\"})",
+          "legendFormat": "unapplied",
+          "refId": "A"
+        }
+      ],
+      "gridPos": {
+        "x": 0,
+        "y": 6,
+        "w": 6,
+        "h": 5
+      },
+      "id": 1001
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "bfxuyyd2fdqtcf"
+      },
+      "description": "Share of requests whose view finished within 250 ms (a configured latency bucket).",
+      "type": "stat",
+      "title": "Requests Answered Within 250 ms (%)",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "red",
+                "value": null
+              },
+              {
+                "color": "yellow",
+                "value": 0.9
+              },
+              {
+                "color": "green",
+                "value": 0.97
+              }
+            ]
+          },
+          "unit": "percentunit",
+          "min": 0,
+          "max": 1
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "background",
+        "graphMode": "area",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "auto"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "bfxuyyd2fdqtcf"
+          },
+          "expr": "sum(rate(dozens_api_django_http_requests_latency_seconds_by_view_method_bucket{job=\"api\",le=\"0.25\"}[5m])) / (sum(rate(dozens_api_django_http_requests_latency_seconds_by_view_method_count{job=\"api\"}[5m])) > 0)",
+          "legendFormat": "within 250 ms",
+          "refId": "A"
+        }
+      ],
+      "gridPos": {
+        "x": 6,
+        "y": 6,
+        "w": 6,
+        "h": 5
+      },
+      "id": 1002
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "bfxuyyd2fdqtcf"
+      },
+      "description": "Requests rejected by DRF throttling.",
+      "type": "stat",
+      "title": "Rate-Limited Requests (HTTP 429) per Second",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "yellow",
+                "value": 0.05
+              },
+              {
+                "color": "red",
+                "value": 0.5
+              }
+            ]
+          },
+          "unit": "reqps"
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "background",
+        "graphMode": "area",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "auto"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "bfxuyyd2fdqtcf"
+          },
+          "expr": "sum(rate(dozens_api_django_http_responses_total_by_status_total{job=\"api\",status=\"429\"}[5m])) or vector(0)",
+          "legendFormat": "429/s",
+          "refId": "A"
+        }
+      ],
+      "gridPos": {
+        "x": 12,
+        "y": 6,
+        "w": 6,
+        "h": 5
+      },
+      "id": 1003
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "bfxuyyd2fdqtcf"
+      },
+      "description": "New Postgres connections that failed, including TLS verify-full failures (bad certificate or root CA path). Should be 0.",
+      "type": "stat",
+      "title": "Failed Database Connection Attempts per Second",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "red",
+                "value": 0.001
+              }
+            ]
+          },
+          "unit": "ops"
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "background",
+        "graphMode": "area",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "auto"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "bfxuyyd2fdqtcf"
+          },
+          "expr": "sum(rate(dozens_api_django_db_new_connection_errors_total{job=\"api\"}[5m])) or vector(0)",
+          "legendFormat": "errors/s",
+          "refId": "A"
+        }
+      ],
+      "gridPos": {
+        "x": 18,
+        "y": 6,
+        "w": 6,
+        "h": 5
+      },
+      "id": 1004
+    },
+    {
       "collapsed": false,
       "gridPos": {
-        "h": 1,
-        "w": 24,
         "x": 0,
-        "y": 6
+        "y": 11,
+        "w": 24,
+        "h": 1
       },
       "id": 200,
       "panels": [],
@@ -406,7 +668,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 7
+        "y": 12
       },
       "id": 10,
       "options": {
@@ -527,7 +789,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 7
+        "y": 12
       },
       "id": 11,
       "options": {
@@ -582,7 +844,7 @@
         "h": 8,
         "w": 24,
         "x": 0,
-        "y": 15
+        "y": 20
       },
       "id": 12,
       "options": {
@@ -668,7 +930,7 @@
         "h": 5,
         "w": 12,
         "x": 0,
-        "y": 23
+        "y": 28
       },
       "id": 13,
       "options": {
@@ -725,7 +987,7 @@
         "h": 5,
         "w": 12,
         "x": 12,
-        "y": 23
+        "y": 28
       },
       "id": 14,
       "options": {
@@ -757,10 +1019,10 @@
     {
       "collapsed": false,
       "gridPos": {
-        "h": 1,
-        "w": 24,
         "x": 0,
-        "y": 28
+        "y": 33,
+        "w": 24,
+        "h": 1
       },
       "id": 300,
       "panels": [],
@@ -793,7 +1055,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 29
+        "y": 34
       },
       "id": 20,
       "options": {
@@ -849,7 +1111,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 29
+        "y": 34
       },
       "id": 21,
       "options": {
@@ -904,7 +1166,7 @@
         "h": 8,
         "w": 24,
         "x": 0,
-        "y": 37
+        "y": 42
       },
       "id": 22,
       "options": {
@@ -980,7 +1242,7 @@
         "h": 7,
         "w": 8,
         "x": 0,
-        "y": 45
+        "y": 50
       },
       "id": 23,
       "options": {
@@ -1037,7 +1299,7 @@
         "h": 7,
         "w": 8,
         "x": 8,
-        "y": 45
+        "y": 50
       },
       "id": 24,
       "options": {
@@ -1060,7 +1322,7 @@
             "type": "prometheus",
             "uid": "bfxuyyd2fdqtcf"
           },
-          "expr": "100 * sum(rate(dozens_api_django_http_ajax_requests_total{job=\"api\"}[5m])) / clamp_min(sum(rate(dozens_api_django_http_requests_total_by_method_total{job=\"api\"}[5m])), 1)",
+          "expr": "100 * sum(rate(dozens_api_django_http_ajax_requests_total{job=\"api\"}[5m])) / (sum(rate(dozens_api_django_http_requests_total_by_method_total{job=\"api\"}[5m])) > 0)",
           "legendFormat": "ajax %",
           "refId": "A"
         }
@@ -1104,7 +1366,7 @@
         "h": 7,
         "w": 8,
         "x": 16,
-        "y": 45
+        "y": 50
       },
       "id": 25,
       "options": {
@@ -1161,7 +1423,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 52
+        "y": 57
       },
       "id": 26,
       "options": {
@@ -1236,7 +1498,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 52
+        "y": 57
       },
       "id": 27,
       "options": {
@@ -1278,12 +1540,325 @@
       "type": "timeseries"
     },
     {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "bfxuyyd2fdqtcf"
+      },
+      "description": "The ten views with the highest 95th percentile latency right now.",
+      "type": "bargauge",
+      "title": "Top 10 Slowest Views (p95)",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "yellow",
+                "value": 0.5
+              },
+              {
+                "color": "red",
+                "value": 1.5
+              }
+            ]
+          },
+          "unit": "s",
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "displayMode": "gradient",
+        "orientation": "horizontal",
+        "showUnfilled": true,
+        "valueMode": "color",
+        "namePlacement": "left",
+        "sizing": "auto",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "bfxuyyd2fdqtcf"
+          },
+          "expr": "topk(10, histogram_quantile(0.95, sum by (view, le) (rate(dozens_api_django_http_requests_latency_seconds_by_view_method_bucket{job=\"api\"}[5m]))))",
+          "legendFormat": "{{view}}",
+          "refId": "A",
+          "instant": true
+        }
+      ],
+      "gridPos": {
+        "x": 0,
+        "y": 65,
+        "w": 12,
+        "h": 8
+      },
+      "id": 1005
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "bfxuyyd2fdqtcf"
+      },
+      "description": "Which views are returning 5xx responses.",
+      "type": "timeseries",
+      "title": "Server Errors (5xx) per Second by View",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "fillOpacity": 10,
+            "lineWidth": 2,
+            "showPoints": "never",
+            "spanNulls": false
+          },
+          "unit": "reqps"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ],
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "bfxuyyd2fdqtcf"
+          },
+          "expr": "sum by (view) (rate(dozens_api_django_http_responses_total_by_status_view_method_total{job=\"api\",status=~\"5..\"}[5m])) > 0",
+          "legendFormat": "{{view}}",
+          "refId": "A"
+        }
+      ],
+      "gridPos": {
+        "x": 12,
+        "y": 65,
+        "w": 12,
+        "h": 8
+      },
+      "id": 1006
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "bfxuyyd2fdqtcf"
+      },
+      "description": "Exceptions that escaped a view, by Python exception class.",
+      "type": "timeseries",
+      "title": "Unhandled Exceptions per Second by Exception Type",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "fillOpacity": 10,
+            "lineWidth": 2,
+            "showPoints": "never",
+            "spanNulls": false
+          },
+          "unit": "ops"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ],
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "bfxuyyd2fdqtcf"
+          },
+          "expr": "sum by (type) (rate(dozens_api_django_http_exceptions_total_by_type_total{job=\"api\"}[5m])) > 0",
+          "legendFormat": "{{type}}",
+          "refId": "A"
+        }
+      ],
+      "gridPos": {
+        "x": 0,
+        "y": 73,
+        "w": 12,
+        "h": 8
+      },
+      "id": 1007
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "bfxuyyd2fdqtcf"
+      },
+      "description": "The gap between the two lines is time spent in middleware (auth, logging, metrics, CORS) rather than in the view.",
+      "type": "timeseries",
+      "title": "Middleware Overhead — p95 Including Middleware vs View Only",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "fillOpacity": 10,
+            "lineWidth": 2,
+            "showPoints": "never",
+            "spanNulls": false
+          },
+          "unit": "s"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "calcs": [
+            "mean",
+            "max"
+          ],
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "bfxuyyd2fdqtcf"
+          },
+          "expr": "histogram_quantile(0.95, sum by (le) (rate(dozens_api_django_http_requests_latency_including_middlewares_seconds_bucket{job=\"api\"}[5m])))",
+          "legendFormat": "including middleware",
+          "refId": "A"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "bfxuyyd2fdqtcf"
+          },
+          "expr": "histogram_quantile(0.95, sum by (le) (rate(dozens_api_django_http_requests_latency_seconds_by_view_method_bucket{job=\"api\"}[5m])))",
+          "legendFormat": "view only",
+          "refId": "B"
+        }
+      ],
+      "gridPos": {
+        "x": 12,
+        "y": 73,
+        "w": 12,
+        "h": 8
+      },
+      "id": 1008
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "bfxuyyd2fdqtcf"
+      },
+      "description": "Error responses from the REST exception handler, by view and error code.",
+      "type": "table",
+      "title": "API Errors in the Last Hour — Top View & Error Code Pairs",
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto"
+          },
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "options": {
+        "showHeader": true,
+        "sortBy": [
+          {
+            "desc": true,
+            "displayName": "errors (1h)"
+          }
+        ]
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "bfxuyyd2fdqtcf"
+          },
+          "expr": "topk(10, sum by (view, status, code) (increase(dozens_api_api_errors_total{job=\"api\"}[1h])) > 0)",
+          "legendFormat": "",
+          "refId": "A",
+          "format": "table",
+          "instant": true
+        }
+      ],
+      "transformations": [
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true
+            },
+            "renameByName": {
+              "Value": "errors (1h)"
+            }
+          }
+        }
+      ],
+      "gridPos": {
+        "x": 0,
+        "y": 81,
+        "w": 24,
+        "h": 8
+      },
+      "id": 1009
+    },
+    {
       "collapsed": false,
       "gridPos": {
-        "h": 1,
-        "w": 24,
         "x": 0,
-        "y": 60
+        "y": 89,
+        "w": 24,
+        "h": 1
       },
       "id": 400,
       "panels": [],
@@ -1316,7 +1891,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 61
+        "y": 90
       },
       "id": 30,
       "options": {
@@ -1350,7 +1925,7 @@
         "type": "prometheus",
         "uid": "bfxuyyd2fdqtcf"
       },
-      "description": "p95 duration per processing stage inside the endpoint.",
+      "description": "Mean duration of each stage; the stack height is the average total time spent in the endpoint.",
       "fieldConfig": {
         "defaults": {
           "color": {
@@ -1374,7 +1949,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 61
+        "y": 90
       },
       "id": 31,
       "options": {
@@ -1398,12 +1973,12 @@
             "type": "prometheus",
             "uid": "bfxuyyd2fdqtcf"
           },
-          "expr": "histogram_quantile(0.95, sum by (stage, le) (rate(dozens_api_random_insult_stage_seconds_bucket{job=\"api\"}[5m])))",
+          "expr": "sum by (stage) (rate(dozens_api_random_insult_stage_seconds_sum{job=\"api\"}[5m])) / sum by (stage) (rate(dozens_api_random_insult_stage_seconds_count{job=\"api\"}[5m]))",
           "legendFormat": "{{stage}}",
           "refId": "A"
         }
       ],
-      "title": "Random Insult — Time Spent per Processing Stage (p95)",
+      "title": "Random Insult — Average Time per Processing Stage (Stacked)",
       "type": "timeseries"
     },
     {
@@ -1442,7 +2017,7 @@
         "h": 4,
         "w": 6,
         "x": 0,
-        "y": 69
+        "y": 98
       },
       "id": 32,
       "options": {
@@ -1465,7 +2040,7 @@
             "type": "prometheus",
             "uid": "bfxuyyd2fdqtcf"
           },
-          "expr": "rate(dozens_api_random_insult_db_queries_total{job=\"api\"}[5m]) / clamp_min(rate(dozens_api_random_insult_requests_total{job=\"api\"}[5m]), 0.001)",
+          "expr": "sum(rate(dozens_api_random_insult_db_queries_total{job=\"api\"}[5m])) / (sum(rate(dozens_api_random_insult_requests_total{job=\"api\"}[5m])) > 0)",
           "legendFormat": "queries/req",
           "refId": "A"
         }
@@ -1505,7 +2080,7 @@
         "h": 4,
         "w": 6,
         "x": 6,
-        "y": 69
+        "y": 98
       },
       "id": 33,
       "options": {
@@ -1537,12 +2112,139 @@
       "type": "stat"
     },
     {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "bfxuyyd2fdqtcf"
+      },
+      "description": "Share of random insult requests whose filters matched no insult.",
+      "type": "stat",
+      "title": "Random Insult — Share of Requests with No Match",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "yellow",
+                "value": 0.05
+              },
+              {
+                "color": "red",
+                "value": 0.2
+              }
+            ]
+          },
+          "unit": "percentunit",
+          "min": 0,
+          "max": 1
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "background",
+        "graphMode": "area",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "auto"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "bfxuyyd2fdqtcf"
+          },
+          "expr": "sum(rate(dozens_api_random_insult_queryset_empty_total{job=\"api\"}[5m])) / (sum(rate(dozens_api_random_insult_requests_total{job=\"api\"}[5m])) > 0)",
+          "legendFormat": "no match",
+          "refId": "A"
+        }
+      ],
+      "gridPos": {
+        "x": 12,
+        "y": 98,
+        "w": 6,
+        "h": 4
+      },
+      "id": 1010
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "bfxuyyd2fdqtcf"
+      },
+      "description": "Which filters callers combine on /insults/random/.",
+      "type": "piechart",
+      "title": "Random Insult — Filters Used (24h)",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "palette-classic"
+          },
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "options": {
+        "pieType": "donut",
+        "displayLabels": [
+          "percent"
+        ],
+        "legend": {
+          "displayMode": "list",
+          "placement": "right",
+          "showLegend": true
+        },
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "tooltip": {
+          "mode": "single"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "bfxuyyd2fdqtcf"
+          },
+          "expr": "sum by (category_filtered, nsfw_filtered) (increase(dozens_api_random_insult_requests_total{job=\"api\"}[24h]))",
+          "legendFormat": "category={{category_filtered}} nsfw={{nsfw_filtered}}",
+          "refId": "A",
+          "instant": true
+        }
+      ],
+      "gridPos": {
+        "x": 18,
+        "y": 98,
+        "w": 6,
+        "h": 4
+      },
+      "id": 1011
+    },
+    {
       "collapsed": false,
       "gridPos": {
-        "h": 1,
-        "w": 24,
         "x": 0,
-        "y": 73
+        "y": 102,
+        "w": 24,
+        "h": 1
       },
       "id": 900,
       "panels": [],
@@ -1575,7 +2277,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 74
+        "y": 103
       },
       "id": 901,
       "options": {
@@ -1609,7 +2311,7 @@
         "type": "prometheus",
         "uid": "bfxuyyd2fdqtcf"
       },
-      "description": "Django requests per HTTP method.",
+      "description": "GraphQL operations per second by operation type and outcome (ok, error, rejected).",
       "fieldConfig": {
         "defaults": {
           "color": {
@@ -1630,7 +2332,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 74
+        "y": 103
       },
       "id": 902,
       "options": {
@@ -1664,7 +2366,7 @@
         "type": "prometheus",
         "uid": "bfxuyyd2fdqtcf"
       },
-      "description": "Django requests per HTTP method.",
+      "description": "95th percentile GraphQL execution time per operation type.",
       "fieldConfig": {
         "defaults": {
           "color": {
@@ -1685,7 +2387,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 82
+        "y": 111
       },
       "id": 903,
       "options": {
@@ -1719,7 +2421,7 @@
         "type": "prometheus",
         "uid": "bfxuyyd2fdqtcf"
       },
-      "description": "Django requests per HTTP method.",
+      "description": "95th percentile duration of every SQL query Django runs.",
       "fieldConfig": {
         "defaults": {
           "color": {
@@ -1740,7 +2442,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 82
+        "y": 111
       },
       "id": 904,
       "options": {
@@ -1774,7 +2476,7 @@
         "type": "prometheus",
         "uid": "bfxuyyd2fdqtcf"
       },
-      "description": "Django requests per HTTP method.",
+      "description": "SQL queries, database errors and new connections per second. With the connection pool active, new connections should sit near 0.",
       "fieldConfig": {
         "defaults": {
           "color": {
@@ -1795,7 +2497,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 90
+        "y": 119
       },
       "id": 905,
       "options": {
@@ -1847,7 +2549,7 @@
         "type": "prometheus",
         "uid": "bfxuyyd2fdqtcf"
       },
-      "description": "Cache managers and view caches: local = in-process dict, shared = Redis.",
+      "description": "App cache lookups: hits by tier (local = in-process dict, shared = Redis) vs misses (every tier missed).",
       "fieldConfig": {
         "defaults": {
           "color": {
@@ -1868,7 +2570,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 90
+        "y": 119
       },
       "id": 906,
       "options": {
@@ -1911,7 +2613,7 @@
         "type": "prometheus",
         "uid": "bfxuyyd2fdqtcf"
       },
-      "description": "Django requests per HTTP method.",
+      "description": "Insult and review status changes per hour. from_status=new marks a newly created record. Codes: P pending, A active, R rejected, F flagged, X removed.",
       "fieldConfig": {
         "defaults": {
           "color": {
@@ -1932,7 +2634,7 @@
         "h": 8,
         "w": 24,
         "x": 0,
-        "y": 98
+        "y": 127
       },
       "id": 907,
       "options": {
@@ -1966,7 +2668,7 @@
         "type": "prometheus",
         "uid": "bfxuyyd2fdqtcf"
       },
-      "description": "Requests that returned no matching insult.",
+      "description": "Insults reported (flagged) for review in the last 24 hours, by review type.",
       "fieldConfig": {
         "defaults": {
           "color": {
@@ -1976,12 +2678,8 @@
             "mode": "absolute",
             "steps": [
               {
-                "color": "yellow",
+                "color": "blue",
                 "value": null
-              },
-              {
-                "color": "red",
-                "value": 0.1
               }
             ]
           },
@@ -1993,7 +2691,7 @@
         "h": 6,
         "w": 8,
         "x": 0,
-        "y": 106
+        "y": 135
       },
       "id": 908,
       "options": {
@@ -2029,7 +2727,7 @@
         "type": "prometheus",
         "uid": "bfxuyyd2fdqtcf"
       },
-      "description": "Requests that returned no matching insult.",
+      "description": "Emails delivered (sent) vs left queued for retry (unsent) in the last 24 hours.",
       "fieldConfig": {
         "defaults": {
           "color": {
@@ -2039,24 +2737,45 @@
             "mode": "absolute",
             "steps": [
               {
-                "color": "yellow",
+                "color": "green",
                 "value": null
-              },
-              {
-                "color": "red",
-                "value": 0.1
               }
             ]
           },
           "unit": "short"
         },
-        "overrides": []
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "unsent"
+            },
+            "properties": [
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "green",
+                      "value": null
+                    },
+                    {
+                      "color": "red",
+                      "value": 1
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        ]
       },
       "gridPos": {
         "h": 6,
         "w": 8,
         "x": 8,
-        "y": 106
+        "y": 135
       },
       "id": 909,
       "options": {
@@ -2092,7 +2811,7 @@
         "type": "prometheus",
         "uid": "bfxuyyd2fdqtcf"
       },
-      "description": "Requests that returned no matching insult.",
+      "description": "Workers gunicorn killed for exceeding the request timeout in the last 24 hours. Should be 0.",
       "fieldConfig": {
         "defaults": {
           "color": {
@@ -2102,12 +2821,12 @@
             "mode": "absolute",
             "steps": [
               {
-                "color": "yellow",
+                "color": "green",
                 "value": null
               },
               {
                 "color": "red",
-                "value": 0.1
+                "value": 1
               }
             ]
           },
@@ -2119,11 +2838,11 @@
         "h": 6,
         "w": 8,
         "x": 16,
-        "y": 106
+        "y": 135
       },
       "id": 910,
       "options": {
-        "colorMode": "value",
+        "colorMode": "background",
         "graphMode": "area",
         "justifyMode": "auto",
         "orientation": "auto",
@@ -2151,12 +2870,856 @@
       "type": "stat"
     },
     {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "bfxuyyd2fdqtcf"
+      },
+      "description": "Share of GraphQL operations whose outcome was error or rejected.",
+      "type": "stat",
+      "title": "GraphQL Operations Failing or Rejected (%)",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "yellow",
+                "value": 0.01
+              },
+              {
+                "color": "red",
+                "value": 0.05
+              }
+            ]
+          },
+          "unit": "percentunit",
+          "min": 0,
+          "max": 1
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "background",
+        "graphMode": "area",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "auto"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "bfxuyyd2fdqtcf"
+          },
+          "expr": "sum(rate(dozens_api_graphql_operations_total{job=\"api\",outcome!=\"ok\"}[5m])) / (sum(rate(dozens_api_graphql_operations_total{job=\"api\"}[5m])) > 0)",
+          "legendFormat": "not ok",
+          "refId": "A"
+        }
+      ],
+      "gridPos": {
+        "x": 0,
+        "y": 141,
+        "w": 8,
+        "h": 8
+      },
+      "id": 1012
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "bfxuyyd2fdqtcf"
+      },
+      "description": "Root fields requested by GraphQL operations in the last 24 hours.",
+      "type": "bargauge",
+      "title": "Most-Requested GraphQL Root Fields (24h)",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "blue",
+                "value": null
+              }
+            ]
+          },
+          "unit": "short",
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "displayMode": "gradient",
+        "orientation": "horizontal",
+        "showUnfilled": true,
+        "valueMode": "color",
+        "namePlacement": "left",
+        "sizing": "auto",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "bfxuyyd2fdqtcf"
+          },
+          "expr": "topk(10, sum by (operation_type, field) (increase(dozens_api_graphql_root_fields_total{job=\"api\"}[24h])))",
+          "legendFormat": "{{operation_type}} {{field}}",
+          "refId": "A",
+          "instant": true
+        }
+      ],
+      "gridPos": {
+        "x": 8,
+        "y": 141,
+        "w": 16,
+        "h": 8
+      },
+      "id": 1013
+    },
+    {
+      "type": "row",
+      "title": "Database — Django Side (Errors, Connections, Query Cost)",
+      "collapsed": false,
+      "panels": [],
+      "id": 950,
+      "gridPos": {
+        "x": 0,
+        "y": 149,
+        "w": 24,
+        "h": 1
+      }
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "bfxuyyd2fdqtcf"
+      },
+      "description": "Errors raised by the database driver, by exception type.",
+      "type": "timeseries",
+      "title": "Database Errors per Second by Exception Type",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "fillOpacity": 10,
+            "lineWidth": 2,
+            "showPoints": "never",
+            "spanNulls": false
+          },
+          "unit": "ops"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ],
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "bfxuyyd2fdqtcf"
+          },
+          "expr": "sum by (type) (rate(dozens_api_django_db_errors_total{job=\"api\"}[5m])) > 0",
+          "legendFormat": "{{type}}",
+          "refId": "A"
+        }
+      ],
+      "gridPos": {
+        "x": 0,
+        "y": 150,
+        "w": 12,
+        "h": 8
+      },
+      "id": 1014
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "bfxuyyd2fdqtcf"
+      },
+      "description": "With the connection pool active, new connections should stay near 0. Failures include TLS verification errors.",
+      "type": "timeseries",
+      "title": "New Connections vs Failed Connections per Second",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "fillOpacity": 10,
+            "lineWidth": 2,
+            "showPoints": "never",
+            "spanNulls": false
+          },
+          "unit": "ops"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "calcs": [],
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "bfxuyyd2fdqtcf"
+          },
+          "expr": "sum(rate(dozens_api_django_db_new_connections_total{job=\"api\"}[5m]))",
+          "legendFormat": "new connections",
+          "refId": "A"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "bfxuyyd2fdqtcf"
+          },
+          "expr": "sum(rate(dozens_api_django_db_new_connection_errors_total{job=\"api\"}[5m]))",
+          "legendFormat": "failed connections",
+          "refId": "B"
+        }
+      ],
+      "gridPos": {
+        "x": 12,
+        "y": 150,
+        "w": 12,
+        "h": 8
+      },
+      "id": 1015
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "bfxuyyd2fdqtcf"
+      },
+      "description": "SQL queries executed per HTTP request across the whole app. A jump usually means an N+1 query.",
+      "type": "stat",
+      "title": "Average SQL Queries per HTTP Request (All Views)",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "yellow",
+                "value": 10
+              },
+              {
+                "color": "red",
+                "value": 25
+              }
+            ]
+          },
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "area",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "auto"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "bfxuyyd2fdqtcf"
+          },
+          "expr": "sum(rate(dozens_api_django_db_execute_total{job=\"api\"}[5m])) / (sum(rate(dozens_api_django_http_requests_total_by_method_total{job=\"api\"}[5m])) > 0)",
+          "legendFormat": "queries/request",
+          "refId": "A"
+        }
+      ],
+      "gridPos": {
+        "x": 0,
+        "y": 158,
+        "w": 12,
+        "h": 6
+      },
+      "id": 1016
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "bfxuyyd2fdqtcf"
+      },
+      "description": "SQL query latency per Django database alias.",
+      "type": "timeseries",
+      "title": "Query Duration by Database Alias (p50 / p95)",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "fillOpacity": 10,
+            "lineWidth": 2,
+            "showPoints": "never",
+            "spanNulls": false
+          },
+          "unit": "s"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "calcs": [
+            "mean",
+            "max"
+          ],
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "bfxuyyd2fdqtcf"
+          },
+          "expr": "histogram_quantile(0.50, sum by (alias, le) (rate(dozens_api_django_db_query_duration_seconds_bucket{job=\"api\"}[5m])))",
+          "legendFormat": "p50 — {{alias}}",
+          "refId": "A"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "bfxuyyd2fdqtcf"
+          },
+          "expr": "histogram_quantile(0.95, sum by (alias, le) (rate(dozens_api_django_db_query_duration_seconds_bucket{job=\"api\"}[5m])))",
+          "legendFormat": "p95 — {{alias}}",
+          "refId": "B"
+        }
+      ],
+      "gridPos": {
+        "x": 12,
+        "y": 158,
+        "w": 12,
+        "h": 6
+      },
+      "id": 1017
+    },
+    {
+      "type": "row",
+      "title": "Moderation Workflow, Email & Integrations",
+      "collapsed": false,
+      "panels": [],
+      "id": 960,
+      "gridPos": {
+        "x": 0,
+        "y": 164,
+        "w": 24,
+        "h": 1
+      }
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "bfxuyyd2fdqtcf"
+      },
+      "description": "Insults created in the last 24 hours.",
+      "type": "stat",
+      "title": "New Insult Submissions (24h)",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "blue",
+                "value": null
+              }
+            ]
+          },
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "area",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "auto"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "bfxuyyd2fdqtcf"
+          },
+          "expr": "sum(increase(dozens_api_status_transitions_total{job=\"api\",model=\"insult\",from_status=\"new\"}[24h])) or vector(0)",
+          "legendFormat": "submitted",
+          "refId": "A"
+        }
+      ],
+      "gridPos": {
+        "x": 0,
+        "y": 165,
+        "w": 6,
+        "h": 5
+      },
+      "id": 1018
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "bfxuyyd2fdqtcf"
+      },
+      "description": "Insults entering pending minus insults leaving it in the last 24 hours. Above 0 means the review queue is growing.",
+      "type": "stat",
+      "title": "Pending Review Queue — Net Change (24h)",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "yellow",
+                "value": 1
+              },
+              {
+                "color": "red",
+                "value": 20
+              }
+            ]
+          },
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "background",
+        "graphMode": "area",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "auto"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "bfxuyyd2fdqtcf"
+          },
+          "expr": "(sum(increase(dozens_api_status_transitions_total{job=\"api\",model=\"insult\",to_status=\"P\"}[24h])) or vector(0)) - (sum(increase(dozens_api_status_transitions_total{job=\"api\",model=\"insult\",from_status=\"P\"}[24h])) or vector(0))",
+          "legendFormat": "net change",
+          "refId": "A"
+        }
+      ],
+      "gridPos": {
+        "x": 6,
+        "y": 165,
+        "w": 6,
+        "h": 5
+      },
+      "id": 1019
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "bfxuyyd2fdqtcf"
+      },
+      "description": "Share of insults leaving pending in the last 7 days that were approved (P → A).",
+      "type": "stat",
+      "title": "Pending Insults Approved (7d)",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "blue",
+                "value": null
+              }
+            ]
+          },
+          "unit": "percentunit",
+          "min": 0,
+          "max": 1
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "area",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "auto"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "bfxuyyd2fdqtcf"
+          },
+          "expr": "sum(increase(dozens_api_status_transitions_total{job=\"api\",model=\"insult\",from_status=\"P\",to_status=\"A\"}[7d])) / (sum(increase(dozens_api_status_transitions_total{job=\"api\",model=\"insult\",from_status=\"P\"}[7d])) > 0)",
+          "legendFormat": "approved",
+          "refId": "A"
+        }
+      ],
+      "gridPos": {
+        "x": 12,
+        "y": 165,
+        "w": 6,
+        "h": 5
+      },
+      "id": 1020
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "bfxuyyd2fdqtcf"
+      },
+      "description": "LaunchDarkly client initializations that failed in the last hour (missing SDK key or package). Deliberate skips are excluded.",
+      "type": "stat",
+      "title": "LaunchDarkly Startup Failures (1h)",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "red",
+                "value": 1
+              }
+            ]
+          },
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "background",
+        "graphMode": "area",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "auto"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "bfxuyyd2fdqtcf"
+          },
+          "expr": "sum(increase(dozens_api_launchdarkly_init_total{job=\"api\",configured=\"False\",reason!~\"Skipped.*|LaunchDarkly disabled.*\"}[1h])) or vector(0)",
+          "legendFormat": "failures",
+          "refId": "A"
+        }
+      ],
+      "gridPos": {
+        "x": 18,
+        "y": 165,
+        "w": 6,
+        "h": 5
+      },
+      "id": 1021
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "bfxuyyd2fdqtcf"
+      },
+      "description": "Share of emails django-mailer could not deliver in the last hour; they stay queued and are retried.",
+      "type": "timeseries",
+      "title": "Emails Left Unsent (% per Hour)",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "fillOpacity": 10,
+            "lineWidth": 2,
+            "showPoints": "never",
+            "spanNulls": false
+          },
+          "unit": "percentunit",
+          "min": 0,
+          "max": 1
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "calcs": [],
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "bfxuyyd2fdqtcf"
+          },
+          "expr": "sum(increase(dozens_api_emails_total{job=\"api\",result=\"unsent\"}[1h])) / (sum(increase(dozens_api_emails_total{job=\"api\"}[1h])) > 0)",
+          "legendFormat": "unsent",
+          "refId": "A"
+        }
+      ],
+      "gridPos": {
+        "x": 0,
+        "y": 170,
+        "w": 12,
+        "h": 8
+      },
+      "id": 1022
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "bfxuyyd2fdqtcf"
+      },
+      "description": "Time to deliver one batch of emails through the SMTP backend.",
+      "type": "timeseries",
+      "title": "Email Batch Send Time (p50 / p95)",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "fillOpacity": 10,
+            "lineWidth": 2,
+            "showPoints": "never",
+            "spanNulls": false
+          },
+          "unit": "s"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "calcs": [
+            "mean",
+            "max"
+          ],
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "bfxuyyd2fdqtcf"
+          },
+          "expr": "histogram_quantile(0.50, sum by (le) (rate(dozens_api_email_send_seconds_bucket{job=\"api\"}[30m])))",
+          "legendFormat": "p50",
+          "refId": "A"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "bfxuyyd2fdqtcf"
+          },
+          "expr": "histogram_quantile(0.95, sum by (le) (rate(dozens_api_email_send_seconds_bucket{job=\"api\"}[30m])))",
+          "legendFormat": "p95",
+          "refId": "B"
+        }
+      ],
+      "gridPos": {
+        "x": 12,
+        "y": 170,
+        "w": 12,
+        "h": 8
+      },
+      "id": 1023
+    },
+    {
+      "type": "row",
+      "title": "Logs (Loki)",
+      "collapsed": false,
+      "panels": [],
+      "id": 970,
+      "gridPos": {
+        "x": 0,
+        "y": 178,
+        "w": 24,
+        "h": 1
+      }
+    },
+    {
+      "datasource": {
+        "type": "loki",
+        "uid": "bfz4e984iqoe8f"
+      },
+      "description": "API log lines mentioning an error, exception or traceback. A: pushed by the app's own Loki sink (environment=\"Production\"). B: log files shipped by Alloy (job=\"api\").",
+      "type": "logs",
+      "title": "API Error Log Lines",
+      "options": {
+        "showTime": true,
+        "wrapLogMessage": true,
+        "sortOrder": "Descending",
+        "enableLogDetails": true,
+        "dedupStrategy": "none",
+        "prettifyLogMessage": false
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "bfz4e984iqoe8f"
+          },
+          "refId": "A",
+          "queryType": "range",
+          "expr": "{application=\"dozen_api\", environment=\"Production\"} |~ \"(?i)error|exception|traceback\""
+        },
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "bfz4e984iqoe8f"
+          },
+          "refId": "B",
+          "queryType": "range",
+          "expr": "{job=\"api\", environment=\"production\"} |~ \"(?i)error|exception|traceback\""
+        }
+      ],
+      "gridPos": {
+        "x": 0,
+        "y": 179,
+        "w": 24,
+        "h": 12
+      },
+      "id": 1024
+    },
+    {
       "collapsed": false,
       "gridPos": {
-        "h": 1,
-        "w": 24,
         "x": 0,
-        "y": 112
+        "y": 191,
+        "w": 24,
+        "h": 1
       },
       "id": 500,
       "panels": [],
@@ -2189,7 +3752,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 113
+        "y": 192
       },
       "id": 40,
       "options": {
@@ -2275,7 +3838,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 113
+        "y": 192
       },
       "id": 45,
       "options": {
@@ -2299,7 +3862,7 @@
             "type": "prometheus",
             "uid": "bfxuyyd2fdqtcf"
           },
-          "expr": "sum by (cache) (rate(dozens_api_django_cache_get_hits_total{job=\"api\"}[5m])) / clamp_min(sum by (cache) (rate(dozens_api_django_cache_get_total{job=\"api\"}[5m])), 0.0001)",
+          "expr": "sum by (cache) (rate(dozens_api_django_cache_get_hits_total{job=\"api\"}[5m])) / (sum by (cache) (rate(dozens_api_django_cache_get_total{job=\"api\"}[5m])) > 0)",
           "legendFormat": "{{cache}}",
           "refId": "A"
         }
@@ -2312,7 +3875,7 @@
         "type": "prometheus",
         "uid": "bfxuyyd2fdqtcf"
       },
-      "description": "Cache invalidation rate. No label breakdown is available on this counter.",
+      "description": "Why app cache entries are being invalidated (model save/delete signals, manual clears, mutations).",
       "fieldConfig": {
         "defaults": {
           "color": {
@@ -2321,7 +3884,11 @@
           "custom": {
             "drawStyle": "bars",
             "fillOpacity": 80,
-            "lineWidth": 0
+            "lineWidth": 0,
+            "stacking": {
+              "group": "A",
+              "mode": "normal"
+            }
           },
           "unit": "cps"
         },
@@ -2331,7 +3898,7 @@
         "h": 6,
         "w": 8,
         "x": 0,
-        "y": 121
+        "y": 200
       },
       "id": 42,
       "options": {
@@ -2352,12 +3919,12 @@
             "type": "prometheus",
             "uid": "bfxuyyd2fdqtcf"
           },
-          "expr": "sum(rate(dozens_api_cache_invalidations_total{job=\"api\"}[5m]))",
-          "legendFormat": "invalidations/s",
+          "expr": "sum by (cache_prefix, reason) (rate(dozens_api_cache_invalidations_total{job=\"api\"}[5m])) > 0",
+          "legendFormat": "{{cache_prefix}} — {{reason}}",
           "refId": "A"
         }
       ],
-      "title": "Cache Entries Invalidated per Second",
+      "title": "Cache Invalidations per Second by Prefix & Reason",
       "type": "timeseries"
     },
     {
@@ -2398,7 +3965,7 @@
         "h": 6,
         "w": 8,
         "x": 8,
-        "y": 121
+        "y": 200
       },
       "id": 56,
       "options": {
@@ -2419,7 +3986,7 @@
             "type": "prometheus",
             "uid": "bfxuyyd2fdqtcf"
           },
-          "expr": "sum(rate(redis_keyspace_hits_total{job=\"redis-exporter\"}[5m])) / clamp_min(sum(rate(redis_keyspace_hits_total{job=\"redis-exporter\"}[5m])) + sum(rate(redis_keyspace_misses_total{job=\"redis-exporter\"}[5m])), 1)",
+          "expr": "sum(rate(redis_keyspace_hits_total{job=\"redis-exporter\"}[5m])) / ((sum(rate(redis_keyspace_hits_total{job=\"redis-exporter\"}[5m])) + sum(rate(redis_keyspace_misses_total{job=\"redis-exporter\"}[5m]))) > 0)",
           "legendFormat": "hit ratio",
           "refId": "A"
         }
@@ -2463,7 +4030,7 @@
         "h": 6,
         "w": 8,
         "x": 16,
-        "y": 121
+        "y": 200
       },
       "id": 43,
       "options": {
@@ -2529,7 +4096,7 @@
         "h": 6,
         "w": 8,
         "x": 0,
-        "y": 127
+        "y": 206
       },
       "id": 57,
       "options": {
@@ -2603,7 +4170,7 @@
         "h": 6,
         "w": 8,
         "x": 8,
-        "y": 127
+        "y": 206
       },
       "id": 44,
       "options": {
@@ -2660,7 +4227,7 @@
         "h": 6,
         "w": 8,
         "x": 16,
-        "y": 127
+        "y": 206
       },
       "id": 55,
       "options": {
@@ -2692,12 +4259,321 @@
       "type": "timeseries"
     },
     {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "bfxuyyd2fdqtcf"
+      },
+      "description": "Hit ratio of the app's two-tier cache managers, per cache prefix (Insult, InsultCategory, …).",
+      "type": "timeseries",
+      "title": "App Cache Hit Ratio by Prefix",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "fillOpacity": 10,
+            "lineWidth": 2,
+            "showPoints": "never",
+            "spanNulls": false
+          },
+          "unit": "percentunit",
+          "min": 0,
+          "max": 1
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "calcs": [
+            "lastNotNull",
+            "mean"
+          ],
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "bfxuyyd2fdqtcf"
+          },
+          "expr": "sum by (cache_prefix) (rate(dozens_api_cache_hits_total{job=\"api\"}[5m])) / ((sum by (cache_prefix) (rate(dozens_api_cache_hits_total{job=\"api\"}[5m])) + (sum by (cache_prefix) (rate(dozens_api_cache_misses_total{job=\"api\"}[5m])) or sum by (cache_prefix) (rate(dozens_api_cache_hits_total{job=\"api\"}[5m])) * 0)) > 0)",
+          "legendFormat": "{{cache_prefix}}",
+          "refId": "A"
+        }
+      ],
+      "gridPos": {
+        "x": 0,
+        "y": 212,
+        "w": 12,
+        "h": 8
+      },
+      "id": 1025
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "bfxuyyd2fdqtcf"
+      },
+      "description": "Share of app cache hits answered by the local in-process tier.",
+      "type": "stat",
+      "title": "Cache Hits Served In-Process (Never Reached Redis)",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "blue",
+                "value": null
+              }
+            ]
+          },
+          "unit": "percentunit",
+          "min": 0,
+          "max": 1
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "area",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "auto"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "bfxuyyd2fdqtcf"
+          },
+          "expr": "sum(rate(dozens_api_cache_hits_total{job=\"api\",tier=\"local\"}[5m])) / (sum(rate(dozens_api_cache_hits_total{job=\"api\"}[5m])) > 0)",
+          "legendFormat": "local tier",
+          "refId": "A"
+        }
+      ],
+      "gridPos": {
+        "x": 12,
+        "y": 212,
+        "w": 6,
+        "h": 8
+      },
+      "id": 1026
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "bfxuyyd2fdqtcf"
+      },
+      "description": "Django cache reads that raised an error (Redis unreachable, timeouts). Should be 0.",
+      "type": "stat",
+      "title": "Redis Errors Seen by Django (per Second)",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "red",
+                "value": 0.001
+              }
+            ]
+          },
+          "unit": "ops"
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "background",
+        "graphMode": "area",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "auto"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "bfxuyyd2fdqtcf"
+          },
+          "expr": "sum(rate(dozens_api_django_cache_get_fail_total{job=\"api\"}[5m])) or vector(0)",
+          "legendFormat": "failures/s",
+          "refId": "A"
+        }
+      ],
+      "gridPos": {
+        "x": 18,
+        "y": 212,
+        "w": 6,
+        "h": 8
+      },
+      "id": 1027
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "bfxuyyd2fdqtcf"
+      },
+      "description": "95th percentile duration of cache-manager operations.",
+      "type": "timeseries",
+      "title": "App Cache Operation Duration by Operation (p95)",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "fillOpacity": 10,
+            "lineWidth": 2,
+            "showPoints": "never",
+            "spanNulls": false
+          },
+          "unit": "s"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "calcs": [
+            "mean",
+            "max"
+          ],
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "bfxuyyd2fdqtcf"
+          },
+          "expr": "histogram_quantile(0.95, sum by (operation, le) (rate(dozens_api_cache_operation_seconds_bucket{job=\"api\"}[5m])))",
+          "legendFormat": "{{operation}}",
+          "refId": "A"
+        }
+      ],
+      "gridPos": {
+        "x": 0,
+        "y": 220,
+        "w": 12,
+        "h": 8
+      },
+      "id": 1028
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "bfxuyyd2fdqtcf"
+      },
+      "description": "Database time spent rebuilding cache entries after a miss (p95, left axis), and rebuilds that raised an error (right axis).",
+      "type": "timeseries",
+      "title": "Cache Rebuild — DB Time (p95) & Failed Rebuilds",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "fillOpacity": 10,
+            "lineWidth": 2,
+            "showPoints": "never",
+            "spanNulls": false
+          },
+          "unit": "s"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "calcs": [
+            "mean",
+            "max"
+          ],
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "bfxuyyd2fdqtcf"
+          },
+          "expr": "histogram_quantile(0.95, sum by (cache_prefix, le) (rate(dozens_api_cache_db_query_seconds_bucket{job=\"api\"}[5m])))",
+          "legendFormat": "p95 — {{cache_prefix}}",
+          "refId": "A"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "bfxuyyd2fdqtcf"
+          },
+          "expr": "sum by (cache_prefix) (rate(dozens_api_cache_db_query_seconds_count{job=\"api\",status=\"error\"}[5m])) > 0",
+          "legendFormat": "errors/s — {{cache_prefix}}",
+          "refId": "B"
+        }
+      ],
+      "gridPos": {
+        "x": 12,
+        "y": 220,
+        "w": 12,
+        "h": 8
+      },
+      "id": 1029
+    },
+    {
       "collapsed": false,
       "gridPos": {
-        "h": 1,
-        "w": 24,
         "x": 0,
-        "y": 133
+        "y": 228,
+        "w": 24,
+        "h": 1
       },
       "id": 600,
       "panels": [],
@@ -2730,7 +4606,7 @@
         "h": 8,
         "w": 8,
         "x": 0,
-        "y": 134
+        "y": 229
       },
       "id": 50,
       "options": {
@@ -2794,7 +4670,7 @@
         "h": 8,
         "w": 8,
         "x": 8,
-        "y": 134
+        "y": 229
       },
       "id": 51,
       "options": {
@@ -2858,7 +4734,7 @@
         "h": 8,
         "w": 8,
         "x": 16,
-        "y": 134
+        "y": 229
       },
       "id": 52,
       "options": {
@@ -2925,7 +4801,7 @@
         "h": 6,
         "w": 8,
         "x": 0,
-        "y": 142
+        "y": 237
       },
       "id": 53,
       "options": {
@@ -2946,7 +4822,7 @@
             "type": "prometheus",
             "uid": "bfxuyyd2fdqtcf"
           },
-          "expr": "sum(rate(pg_stat_database_blks_hit{job=\"postgres-exporter\"}[5m])) / clamp_min(sum(rate(pg_stat_database_blks_hit{job=\"postgres-exporter\"}[5m])) + sum(rate(pg_stat_database_blks_read{job=\"postgres-exporter\"}[5m])), 1)",
+          "expr": "sum(rate(pg_stat_database_blks_hit{job=\"postgres-exporter\"}[5m])) / ((sum(rate(pg_stat_database_blks_hit{job=\"postgres-exporter\"}[5m])) + sum(rate(pg_stat_database_blks_read{job=\"postgres-exporter\"}[5m]))) > 0)",
           "legendFormat": "buffer hit %",
           "refId": "A"
         }
@@ -2986,7 +4862,7 @@
         "h": 6,
         "w": 8,
         "x": 8,
-        "y": 142
+        "y": 237
       },
       "id": 54,
       "options": {
@@ -3053,7 +4929,7 @@
         "h": 6,
         "w": 8,
         "x": 16,
-        "y": 142
+        "y": 237
       },
       "id": 58,
       "options": {
@@ -3110,7 +4986,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 148
+        "y": 243
       },
       "id": 59,
       "options": {
@@ -3195,7 +5071,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 148
+        "y": 243
       },
       "id": 60,
       "options": {
@@ -3254,7 +5130,7 @@
         "h": 6,
         "w": 12,
         "x": 0,
-        "y": 156
+        "y": 251
       },
       "id": 61,
       "options": {
@@ -3309,7 +5185,7 @@
         "h": 6,
         "w": 12,
         "x": 12,
-        "y": 156
+        "y": 251
       },
       "id": 62,
       "options": {
@@ -3341,10 +5217,10 @@
     {
       "collapsed": false,
       "gridPos": {
-        "h": 1,
-        "w": 24,
         "x": 0,
-        "y": 162
+        "y": 257,
+        "w": 24,
+        "h": 1
       },
       "id": 700,
       "panels": [],
@@ -3356,7 +5232,7 @@
         "type": "prometheus",
         "uid": "bfxuyyd2fdqtcf"
       },
-      "description": "RSS memory usage per scraped process.",
+      "description": "RSS memory usage per scraped process. The Django API is absent: gunicorn runs prometheus_client in multiprocess mode, which exports no per-process metrics.",
       "fieldConfig": {
         "defaults": {
           "color": {
@@ -3377,7 +5253,7 @@
         "h": 7,
         "w": 12,
         "x": 0,
-        "y": 163
+        "y": 258
       },
       "id": 70,
       "options": {
@@ -3401,7 +5277,7 @@
             "type": "prometheus",
             "uid": "bfxuyyd2fdqtcf"
           },
-          "expr": "process_resident_memory_bytes",
+          "expr": "process_resident_memory_bytes{job!=\"api\"}",
           "legendFormat": "{{job}}",
           "refId": "A"
         }
@@ -3414,7 +5290,7 @@
         "type": "prometheus",
         "uid": "bfxuyyd2fdqtcf"
       },
-      "description": "CPU seconds consumed per second, per scraped process.",
+      "description": "CPU seconds consumed per second, per scraped process. The Django API is absent: gunicorn runs prometheus_client in multiprocess mode, which exports no per-process metrics.",
       "fieldConfig": {
         "defaults": {
           "color": {
@@ -3435,7 +5311,7 @@
         "h": 7,
         "w": 12,
         "x": 12,
-        "y": 163
+        "y": 258
       },
       "id": 71,
       "options": {
@@ -3459,7 +5335,7 @@
             "type": "prometheus",
             "uid": "bfxuyyd2fdqtcf"
           },
-          "expr": "rate(process_cpu_seconds_total[5m])",
+          "expr": "rate(process_cpu_seconds_total{job!=\"api\"}[5m])",
           "legendFormat": "{{job}}",
           "refId": "A"
         }
@@ -3493,7 +5369,7 @@
         "h": 7,
         "w": 8,
         "x": 0,
-        "y": 170
+        "y": 265
       },
       "id": 72,
       "options": {
@@ -3529,20 +5405,20 @@
         "type": "prometheus",
         "uid": "bfxuyyd2fdqtcf"
       },
-      "description": "Garbage collection rate by generation for the Django process.",
+      "description": "Workers gunicorn killed for exceeding the 60s request timeout. Should be 0; any bar means a request hung.",
       "fieldConfig": {
         "defaults": {
           "color": {
             "mode": "palette-classic"
           },
           "custom": {
-            "drawStyle": "line",
-            "fillOpacity": 10,
-            "lineWidth": 2,
+            "drawStyle": "bars",
+            "fillOpacity": 80,
+            "lineWidth": 0,
             "showPoints": "never",
             "spanNulls": false
           },
-          "unit": "ops"
+          "unit": "short"
         },
         "overrides": []
       },
@@ -3550,7 +5426,7 @@
         "h": 7,
         "w": 8,
         "x": 8,
-        "y": 170
+        "y": 265
       },
       "id": 73,
       "options": {
@@ -3571,12 +5447,12 @@
             "type": "prometheus",
             "uid": "bfxuyyd2fdqtcf"
           },
-          "expr": "rate(python_gc_collections_total{job=\"api\"}[5m])",
-          "legendFormat": "gen {{generation}}",
-          "refId": "A"
+          "refId": "A",
+          "legendFormat": "timeouts",
+          "expr": "sum(increase(dozens_api_gunicorn_worker_timeouts_total{job=\"api\"}[1h]))"
         }
       ],
-      "title": "Django Python Garbage Collections per Second by Generation",
+      "title": "Gunicorn Workers Killed for Timeout (per Hour)",
       "type": "timeseries"
     },
     {
@@ -3605,7 +5481,7 @@
         "h": 7,
         "w": 8,
         "x": 16,
-        "y": 170
+        "y": 265
       },
       "id": 74,
       "options": {
@@ -3665,7 +5541,7 @@
         "h": 5,
         "w": 24,
         "x": 0,
-        "y": 177
+        "y": 272
       },
       "id": 75,
       "options": {
@@ -3699,10 +5575,10 @@
     {
       "collapsed": false,
       "gridPos": {
-        "h": 1,
-        "w": 24,
         "x": 0,
-        "y": 182
+        "y": 277,
+        "w": 24,
+        "h": 1
       },
       "id": 800,
       "panels": [],
@@ -3737,7 +5613,7 @@
         "h": 5,
         "w": 8,
         "x": 0,
-        "y": 183
+        "y": 278
       },
       "id": 80,
       "options": {
@@ -3824,7 +5700,7 @@
         "h": 5,
         "w": 8,
         "x": 8,
-        "y": 183
+        "y": 278
       },
       "id": 81,
       "options": {
@@ -3889,7 +5765,7 @@
         "h": 5,
         "w": 8,
         "x": 16,
-        "y": 183
+        "y": 278
       },
       "id": 82,
       "options": {
@@ -3949,7 +5825,7 @@
         "h": 8,
         "w": 24,
         "x": 0,
-        "y": 188
+        "y": 283
       },
       "id": 83,
       "options": {
@@ -4010,7 +5886,7 @@
         "h": 8,
         "w": 24,
         "x": 0,
-        "y": 196
+        "y": 291
       },
       "id": 84,
       "options": {
@@ -4092,7 +5968,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 204
+        "y": 299
       },
       "id": 85,
       "options": {
@@ -4159,7 +6035,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 204
+        "y": 299
       },
       "id": 86,
       "options": {
@@ -4217,7 +6093,7 @@
         "h": 8,
         "w": 24,
         "x": 0,
-        "y": 212
+        "y": 307
       },
       "id": 87,
       "options": {
@@ -4275,7 +6151,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 220
+        "y": 315
       },
       "id": 88,
       "options": {
@@ -4342,7 +6218,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 220
+        "y": 315
       },
       "id": 89,
       "options": {
@@ -4409,7 +6285,7 @@
         "h": 7,
         "w": 12,
         "x": 0,
-        "y": 228
+        "y": 323
       },
       "id": 90,
       "options": {
@@ -4473,7 +6349,7 @@
         "h": 7,
         "w": 12,
         "x": 12,
-        "y": 228
+        "y": 323
       },
       "id": 91,
       "options": {
@@ -4549,7 +6425,7 @@
         "h": 5,
         "w": 6,
         "x": 0,
-        "y": 235
+        "y": 330
       },
       "id": 92,
       "options": {
@@ -4610,7 +6486,7 @@
         "h": 5,
         "w": 6,
         "x": 6,
-        "y": 235
+        "y": 330
       },
       "id": 93,
       "options": {
@@ -4673,7 +6549,7 @@
         "h": 5,
         "w": 6,
         "x": 12,
-        "y": 235
+        "y": 330
       },
       "id": 94,
       "options": {
@@ -4732,7 +6608,7 @@
         "h": 5,
         "w": 6,
         "x": 18,
-        "y": 235
+        "y": 330
       },
       "id": 95,
       "options": {
@@ -4789,7 +6665,7 @@
         "h": 8,
         "w": 24,
         "x": 0,
-        "y": 240
+        "y": 335
       },
       "id": 96,
       "options": {
@@ -4859,6 +6735,6 @@
   "timezone": "browser",
   "title": "The Dozens — Production Overview",
   "uid": "dozens-overview",
-  "version": 5,
+  "version": 6,
   "weekStart": ""
 }
