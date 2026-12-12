@@ -1,0 +1,2145 @@
+{
+  "info": {
+    "_postman_id": "25bb8333-64f6-596c-bb44-72ffe78d3994",
+    "name": "The Dozens API",
+    "description": "Yo' momma jokes over REST and GraphQL.\n\n- **Base URL:** `{{baseUrl}}`, set to https://api.yo-momma.io\n- **Reference:** [ReDoc](https://api.yo-momma.io/api/redoc/) and [Swagger UI](https://api.yo-momma.io/api/swagger/)\n\n## Signing in\n\n1. In the collection's **Variables** tab, put your `username` and `password` in the **Current value** column. Current values stay on your machine; initial values are visible to anyone who can see the collection.\n2. Send **Authentication → Log in and get a token**. Its script saves the token to the `token` variable.\n3. Requests that need a token inherit the collection's auth, which sends `Authorization: Token {{token}}`. Public requests send no auth header, because an empty token would be rejected.\n4. **Log out** deletes the token on the server and clears the variable.\n\n## Rate limits\n\n| Requests | Limit |\n|----------|-------|\n| Anonymous (counted by IP address) | 60 per minute |\n| Signed in (counted per user) | 120 per minute |\n| Log in, sign-up, password reset and change (shared) | 5 per minute |\n| Joke reports | 10 per hour |\n\nRandom insults, reference IDs, health checks and the docs aren't limited, and cached GET responses don't count. Over a limit, the API answers `429 Too Many Requests` with a `Retry-After` header.\n\n## Submitting insults\n\nNew insults wait for a moderator's review. While an insult is pending, its owner can delete it but not edit it (`409 Conflict`), and an approved insult goes back into review when it's edited.\n\n## Careful with\n\n- **Report a joke for review** opens a real GitHub issue for the moderators. Only send real reports.\n- **Register an account** and **Request a password reset email** send email.\n\n_Built from the OpenAPI schema by `scripts/build_postman_collection.py`; edit that script, not this collection._\n",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "Authentication",
+      "description": "Get and revoke API tokens.",
+      "item": [
+        {
+          "name": "Log in and get a token",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/token/login/",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "token",
+                "login",
+                ""
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"password\": \"{{password}}\",\n  \"username\": \"{{username}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Exchange a username and password for an API token. Send it as `Authorization: Token <token>` on requests that need an account."
+          },
+          "response": [
+            {
+              "name": "Token",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/auth/token/login/",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "token",
+                    "login",
+                    ""
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"password\": \"{{password}}\",\n  \"username\": \"{{username}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "auth": {
+                  "type": "noauth"
+                },
+                "description": "Exchange a username and password for an API token. Send it as `Authorization: Token <token>` on requests that need an account."
+              },
+              "status": "The account's API token.",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"auth_token\": \"<your-api-token>\"\n}"
+            }
+          ],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Logged in\", () => pm.response.to.have.status(200));",
+                  "const token = pm.response.json().auth_token;",
+                  "if (token) {",
+                  "    pm.collectionVariables.set(\"token\", token);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Log out (delete my token)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/token/logout/",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "token",
+                "logout",
+                ""
+              ]
+            },
+            "description": "**Needs a token.** Log in first.\n\nDelete the caller's API token, logging them out everywhere it was used. Log in again for a new one."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Logged out\", () => pm.response.to.have.status(204));",
+                  "if (pm.response.code === 204) {",
+                  "    pm.collectionVariables.set(\"token\", \"\");",
+                  "}"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Users",
+      "description": "Register and manage accounts.",
+      "item": [
+        {
+          "name": "Register an account",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/users/",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "users",
+                ""
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{email}}\",\n  \"username\": \"{{username}}\",\n  \"password\": \"{{password}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Create an account; it can sign in immediately and a welcome email is sent. An account is needed to submit insults."
+          },
+          "response": []
+        },
+        {
+          "name": "Retrieve a user",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/users/:id/",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "users",
+                ":id",
+                ""
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "{{user_id}}",
+                  "description": "A unique integer value identifying this user."
+                }
+              ]
+            },
+            "description": "**Needs a token.** Log in first.\n\nOnly the user themselves or staff; anyone else gets `404`."
+          },
+          "response": []
+        },
+        {
+          "name": "Replace a user's profile",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/users/:id/",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "users",
+                ":id",
+                ""
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "{{user_id}}",
+                  "description": "A unique integer value identifying this user."
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{email}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "**Needs a token.** Log in first.\n\nOnly the user themselves or staff."
+          },
+          "response": []
+        },
+        {
+          "name": "Update part of a user's profile",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/users/:id/",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "users",
+                ":id",
+                ""
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "{{user_id}}",
+                  "description": "A unique integer value identifying this user."
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{email}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "**Needs a token.** Log in first.\n\nOnly the user themselves or staff."
+          },
+          "response": []
+        },
+        {
+          "name": "Delete a user",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/users/:id/",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "users",
+                ":id",
+                ""
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "{{user_id}}",
+                  "description": "A unique integer value identifying this user."
+                }
+              ]
+            },
+            "description": "**Needs a token.** Log in first.\n\nPermanently delete the account. Requires the account's `current_password`."
+          },
+          "response": []
+        },
+        {
+          "name": "Get my account",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/users/me/",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "users",
+                "me",
+                ""
+              ]
+            },
+            "description": "**Needs a token.** Log in first.\n\nThe signed-in user's profile."
+          },
+          "response": []
+        },
+        {
+          "name": "Replace my profile",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/users/me/",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "users",
+                "me",
+                ""
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{email}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "**Needs a token.** Log in first.\n\nReplace the signed-in user's editable profile fields."
+          },
+          "response": []
+        },
+        {
+          "name": "Update part of my profile",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/users/me/",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "users",
+                "me",
+                ""
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{email}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "**Needs a token.** Log in first.\n\nUpdate only the fields sent."
+          },
+          "response": []
+        },
+        {
+          "name": "Delete my account",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/users/me/",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "users",
+                "me",
+                ""
+              ]
+            },
+            "description": "**Needs a token.** Log in first.\n\nPermanently delete the signed-in user's account. Requires `current_password`."
+          },
+          "response": []
+        },
+        {
+          "name": "Request a password reset email",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/users/reset_password/",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "users",
+                "reset_password",
+                ""
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{email}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Emails a reset link to the account with this address. Returns `204` whether or not the address exists, so it can't be used to discover accounts."
+          },
+          "response": []
+        },
+        {
+          "name": "Set a new password from a reset email",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/users/reset_password_confirm/",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "users",
+                "reset_password_confirm",
+                ""
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"uid\": \"{{uid}}\",\n  \"token\": \"{{reset_token}}\",\n  \"new_password\": \"{{new_password}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Uses the `uid` and `token` from the reset email."
+          },
+          "response": []
+        },
+        {
+          "name": "Change my password",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/users/set_password/",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "users",
+                "set_password",
+                ""
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"new_password\": \"{{new_password}}\",\n  \"current_password\": \"{{password}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "**Needs a token.** Log in first.\n\nRequires `current_password` and `new_password`."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Insults",
+      "description": "Browse, fetch and submit insults.",
+      "item": [
+        {
+          "name": "List insults in a category",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v2.0.0/categories/:category_name/insults/",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v2.0.0",
+                "categories",
+                ":category_name",
+                "insults",
+                ""
+              ],
+              "query": [
+                {
+                  "key": "nsfw",
+                  "value": "",
+                  "description": "Filter explicit content: `true` returns only NSFW insults, `false` only SFW ones. Omit it to include both.",
+                  "disabled": true
+                },
+                {
+                  "key": "page",
+                  "value": "",
+                  "description": "A page number within the paginated result set.",
+                  "disabled": true
+                }
+              ],
+              "variable": [
+                {
+                  "key": "category_name",
+                  "value": "{{category_name}}",
+                  "description": "Category key (e.g. `P`) or name (e.g. `Poor`); case-insensitive."
+                }
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "A page of insults in one category, in random order. Anonymous callers see active insults; an authenticated caller also sees their own submissions in the category, whatever their status. The page also carries `total_count` and `timestamp`."
+          },
+          "response": [
+            {
+              "name": "Page of insults in a category",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v2.0.0/categories/:category_name/insults/",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v2.0.0",
+                    "categories",
+                    ":category_name",
+                    "insults",
+                    ""
+                  ],
+                  "query": [
+                    {
+                      "key": "nsfw",
+                      "value": "",
+                      "description": "Filter explicit content: `true` returns only NSFW insults, `false` only SFW ones. Omit it to include both.",
+                      "disabled": true
+                    },
+                    {
+                      "key": "page",
+                      "value": "",
+                      "description": "A page number within the paginated result set.",
+                      "disabled": true
+                    }
+                  ],
+                  "variable": [
+                    {
+                      "key": "category_name",
+                      "value": "{{category_name}}",
+                      "description": "Category key (e.g. `P`) or name (e.g. `Poor`); case-insensitive."
+                    }
+                  ]
+                },
+                "auth": {
+                  "type": "noauth"
+                },
+                "description": "A page of insults in one category, in random order. Anonymous callers see active insults; an authenticated caller also sees their own submissions in the category, whatever their status. The page also carries `total_count` and `timestamp`."
+              },
+              "status": "A page of insults.",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"count\": 34,\n  \"next\": \"https://api.yo-momma.io/api/v2.0.0/insults/?page=3\",\n  \"previous\": \"https://api.yo-momma.io/api/v2.0.0/insults/\",\n  \"results\": [\n    {\n      \"content\": \"Yo momma is so poor she can't even pay attention.\",\n      \"reference_id\": \"GIGGLE_Mg==\",\n      \"category\": \"poor\",\n      \"nsfw\": false,\n      \"status\": \"A\",\n      \"added\": \"3 weeks ago\",\n      \"by\": \"Linda P.\"\n    }\n  ],\n  \"total_count\": 34,\n  \"timestamp\": \"2026-10-16T10:04:39.652156+00:00\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "List insults",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v2.0.0/insults/",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v2.0.0",
+                "insults",
+                ""
+              ],
+              "query": [
+                {
+                  "key": "category",
+                  "value": "",
+                  "description": "Category key (e.g. `P`) or name (e.g. `Poor`), case-insensitive. An unknown category returns `400`.",
+                  "disabled": true
+                },
+                {
+                  "key": "nsfw",
+                  "value": "",
+                  "description": "Filter explicit content: `true` returns only NSFW insults, `false` only SFW ones. Omit it to include both.",
+                  "disabled": true
+                },
+                {
+                  "key": "page",
+                  "value": "",
+                  "description": "A page number within the paginated result set.",
+                  "disabled": true
+                }
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "A page of insults in random order, optionally filtered by `category` and `nsfw`. Anonymous callers see active insults; an authenticated caller also sees all of their own submissions. The page also carries `total_count` and `timestamp`."
+          },
+          "response": [
+            {
+              "name": "Page of insults",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v2.0.0/insults/",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v2.0.0",
+                    "insults",
+                    ""
+                  ],
+                  "query": [
+                    {
+                      "key": "category",
+                      "value": "",
+                      "description": "Category key (e.g. `P`) or name (e.g. `Poor`), case-insensitive. An unknown category returns `400`.",
+                      "disabled": true
+                    },
+                    {
+                      "key": "nsfw",
+                      "value": "",
+                      "description": "Filter explicit content: `true` returns only NSFW insults, `false` only SFW ones. Omit it to include both.",
+                      "disabled": true
+                    },
+                    {
+                      "key": "page",
+                      "value": "",
+                      "description": "A page number within the paginated result set.",
+                      "disabled": true
+                    }
+                  ]
+                },
+                "auth": {
+                  "type": "noauth"
+                },
+                "description": "A page of insults in random order, optionally filtered by `category` and `nsfw`. Anonymous callers see active insults; an authenticated caller also sees all of their own submissions. The page also carries `total_count` and `timestamp`."
+              },
+              "status": "A page of insults.",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"count\": 34,\n  \"next\": \"https://api.yo-momma.io/api/v2.0.0/insults/?page=3\",\n  \"previous\": \"https://api.yo-momma.io/api/v2.0.0/insults/\",\n  \"results\": [\n    {\n      \"content\": \"Yo momma is so fat she needs two time zones.\",\n      \"reference_id\": \"SNORT_MQ==\",\n      \"category\": \"fat\",\n      \"nsfw\": false,\n      \"status\": \"A\",\n      \"added\": \"2 days ago\",\n      \"by\": \"Mike R.\"\n    }\n  ],\n  \"total_count\": 34,\n  \"timestamp\": \"2026-10-16T10:04:39.652156+00:00\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "Create an insult",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v2.0.0/insults/",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v2.0.0",
+                "insults",
+                ""
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"content\": \"Yo momma is so slow she got a speeding ticket in 2031.\",\n  \"category\": \"F\",\n  \"nsfw\": false\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "**Needs a token.** Log in first.\n\nSubmit a new insult as the authenticated user. `category` takes a key or name. The insult starts as `Pending - New` and stays out of public listings until a moderator approves it; its owner can still retrieve it."
+          },
+          "response": [
+            {
+              "name": "Created insult",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v2.0.0/insults/",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v2.0.0",
+                    "insults",
+                    ""
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"content\": \"Yo momma is so slow she got a speeding ticket in 2031.\",\n  \"category\": \"F\",\n  \"nsfw\": false\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "description": "**Needs a token.** Log in first.\n\nSubmit a new insult as the authenticated user. `category` takes a key or name. The insult starts as `Pending - New` and stays out of public listings until a moderator approves it; its owner can still retrieve it."
+              },
+              "status": "The created insult.",
+              "code": 201,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"reference_id\": \"GIGGLE_Mw==\",\n  \"category\": \"fat\",\n  \"content\": \"Yo momma is so slow she got a speeding ticket in 2031.\",\n  \"nsfw\": false,\n  \"status\": \"Pending - New\",\n  \"added_by\": \"Mike R.\",\n  \"added_on\": \"3 hours ago\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "Retrieve an insult",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v2.0.0/insults/:reference_id/",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v2.0.0",
+                "insults",
+                ":reference_id",
+                ""
+              ],
+              "variable": [
+                {
+                  "key": "reference_id",
+                  "value": "{{reference_id}}",
+                  "description": "The insult's public reference ID: a prefix (`GIGGLE`, `CHUCKLE`, `SNORT`, `SNICKER` or `CACKLE`), an underscore and an encoded number, e.g. `SNORT_MQ==`."
+                }
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "One insult by reference ID. Active insults are public; an authenticated owner can also retrieve their own pending or rejected submissions. Anything else returns `404`."
+          },
+          "response": [
+            {
+              "name": "Insult",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v2.0.0/insults/:reference_id/",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v2.0.0",
+                    "insults",
+                    ":reference_id",
+                    ""
+                  ],
+                  "variable": [
+                    {
+                      "key": "reference_id",
+                      "value": "{{reference_id}}",
+                      "description": "The insult's public reference ID: a prefix (`GIGGLE`, `CHUCKLE`, `SNORT`, `SNICKER` or `CACKLE`), an underscore and an encoded number, e.g. `SNORT_MQ==`."
+                    }
+                  ]
+                },
+                "auth": {
+                  "type": "noauth"
+                },
+                "description": "One insult by reference ID. Active insults are public; an authenticated owner can also retrieve their own pending or rejected submissions. Anything else returns `404`."
+              },
+              "status": "The insult.",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"content\": \"Yo momma is so fat she needs two time zones.\",\n  \"reference_id\": \"SNORT_MQ==\",\n  \"category\": \"fat\",\n  \"nsfw\": false,\n  \"status\": \"A\",\n  \"added\": \"2 days ago\",\n  \"by\": \"Mike R.\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "Replace an insult",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v2.0.0/insults/:reference_id/",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v2.0.0",
+                "insults",
+                ":reference_id",
+                ""
+              ],
+              "variable": [
+                {
+                  "key": "reference_id",
+                  "value": "{{reference_id}}",
+                  "description": "The insult's public reference ID: a prefix (`GIGGLE`, `CHUCKLE`, `SNORT`, `SNICKER` or `CACKLE`), an underscore and an encoded number, e.g. `SNORT_MQ==`."
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"category\": \"poor\",\n  \"content\": \"Yo momma is so poor she can't even pay attention.\",\n  \"nsfw\": false\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "**Needs a token.** Log in first.\n\nReplace an insult's editable fields. Only its owner may do this."
+          },
+          "response": [
+            {
+              "name": "Insult",
+              "originalRequest": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v2.0.0/insults/:reference_id/",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v2.0.0",
+                    "insults",
+                    ":reference_id",
+                    ""
+                  ],
+                  "variable": [
+                    {
+                      "key": "reference_id",
+                      "value": "{{reference_id}}",
+                      "description": "The insult's public reference ID: a prefix (`GIGGLE`, `CHUCKLE`, `SNORT`, `SNICKER` or `CACKLE`), an underscore and an encoded number, e.g. `SNORT_MQ==`."
+                    }
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"category\": \"poor\",\n  \"content\": \"Yo momma is so poor she can't even pay attention.\",\n  \"nsfw\": false\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "description": "**Needs a token.** Log in first.\n\nReplace an insult's editable fields. Only its owner may do this."
+              },
+              "status": "The updated insult.",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"content\": \"Yo momma is so fat she needs two time zones.\",\n  \"reference_id\": \"SNORT_MQ==\",\n  \"category\": \"fat\",\n  \"nsfw\": false,\n  \"status\": \"A\",\n  \"added\": \"2 days ago\",\n  \"by\": \"Mike R.\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "Update part of an insult",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v2.0.0/insults/:reference_id/",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v2.0.0",
+                "insults",
+                ":reference_id",
+                ""
+              ],
+              "variable": [
+                {
+                  "key": "reference_id",
+                  "value": "{{reference_id}}",
+                  "description": "The insult's public reference ID: a prefix (`GIGGLE`, `CHUCKLE`, `SNORT`, `SNICKER` or `CACKLE`), an underscore and an encoded number, e.g. `SNORT_MQ==`."
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"category\": \"poor\",\n  \"content\": \"Yo momma is so poor she can't even pay attention.\",\n  \"nsfw\": false\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "**Needs a token.** Log in first.\n\nUpdate only the fields sent, e.g. `{\"nsfw\": true}`. Only the insult's owner may do this."
+          },
+          "response": [
+            {
+              "name": "Insult",
+              "originalRequest": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v2.0.0/insults/:reference_id/",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v2.0.0",
+                    "insults",
+                    ":reference_id",
+                    ""
+                  ],
+                  "variable": [
+                    {
+                      "key": "reference_id",
+                      "value": "{{reference_id}}",
+                      "description": "The insult's public reference ID: a prefix (`GIGGLE`, `CHUCKLE`, `SNORT`, `SNICKER` or `CACKLE`), an underscore and an encoded number, e.g. `SNORT_MQ==`."
+                    }
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"category\": \"poor\",\n  \"content\": \"Yo momma is so poor she can't even pay attention.\",\n  \"nsfw\": false\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "description": "**Needs a token.** Log in first.\n\nUpdate only the fields sent, e.g. `{\"nsfw\": true}`. Only the insult's owner may do this."
+              },
+              "status": "The updated insult.",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"content\": \"Yo momma is so fat she needs two time zones.\",\n  \"reference_id\": \"SNORT_MQ==\",\n  \"category\": \"fat\",\n  \"nsfw\": false,\n  \"status\": \"A\",\n  \"added\": \"2 days ago\",\n  \"by\": \"Mike R.\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "Delete an insult",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v2.0.0/insults/:reference_id/",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v2.0.0",
+                "insults",
+                ":reference_id",
+                ""
+              ],
+              "variable": [
+                {
+                  "key": "reference_id",
+                  "value": "{{reference_id}}",
+                  "description": "The insult's public reference ID: a prefix (`GIGGLE`, `CHUCKLE`, `SNORT`, `SNICKER` or `CACKLE`), an underscore and an encoded number, e.g. `SNORT_MQ==`."
+                }
+              ]
+            },
+            "description": "**Needs a token.** Log in first.\n\nPermanently delete an insult. Only its owner may do this."
+          },
+          "response": []
+        },
+        {
+          "name": "List my submitted insults",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v2.0.0/insults/me/",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v2.0.0",
+                "insults",
+                "me",
+                ""
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "",
+                  "description": "A page number within the paginated result set.",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "**Needs a token.** Log in first.\n\nA page of every insult the authenticated user submitted, whatever its status (pending, active, flagged, rejected or removed), with moderation details: `reports_count`, the reports on record against it (a resolved report counts until it is deleted), whether a moderator edited it, and any reviewer notes. `status` is the label, e.g. `Pending - New`."
+          },
+          "response": [
+            {
+              "name": "Page of my insults",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v2.0.0/insults/me/",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v2.0.0",
+                    "insults",
+                    "me",
+                    ""
+                  ],
+                  "query": [
+                    {
+                      "key": "page",
+                      "value": "",
+                      "description": "A page number within the paginated result set.",
+                      "disabled": true
+                    }
+                  ]
+                },
+                "description": "**Needs a token.** Log in first.\n\nA page of every insult the authenticated user submitted, whatever its status (pending, active, flagged, rejected or removed), with moderation details: `reports_count`, the reports on record against it (a resolved report counts until it is deleted), whether a moderator edited it, and any reviewer notes. `status` is the label, e.g. `Pending - New`."
+              },
+              "status": "A page of the caller's insults.",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"count\": 34,\n  \"next\": \"https://api.yo-momma.io/api/v2.0.0/insults/me/?page=3\",\n  \"previous\": \"https://api.yo-momma.io/api/v2.0.0/insults/me/\",\n  \"results\": [\n    {\n      \"reference_id\": \"GIGGLE_Mw==\",\n      \"category\": \"fat\",\n      \"content\": \"Yo momma is so slow she got a speeding ticket in 2031.\",\n      \"status\": \"Pending - New\",\n      \"reports_count\": 0,\n      \"nsfw\": false,\n      \"is_admin_modified\": false,\n      \"modified_content\": null,\n      \"reviewer_notes\": null,\n      \"theme\": \"Weight & Size\",\n      \"last_modified\": \"2026-10-16T10:04:39.652156-05:00\"\n    }\n  ]\n}"
+            }
+          ]
+        },
+        {
+          "name": "Get a random insult",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v2.0.0/insults/random/",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v2.0.0",
+                "insults",
+                "random",
+                ""
+              ],
+              "query": [
+                {
+                  "key": "category",
+                  "value": "",
+                  "description": "Category key (e.g. `P`) or name (e.g. `Poor`), case-insensitive. An unknown category returns `400`.",
+                  "disabled": true
+                },
+                {
+                  "key": "nsfw",
+                  "value": "",
+                  "description": "Filter explicit content: `true` returns only NSFW insults, `false` only SFW ones. Omit it to include both.",
+                  "disabled": true
+                }
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "One random active insult, optionally limited by `category` and `nsfw`. Never cached: every call can return a different insult. Not rate limited."
+          },
+          "response": [
+            {
+              "name": "Insult",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v2.0.0/insults/random/",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v2.0.0",
+                    "insults",
+                    "random",
+                    ""
+                  ],
+                  "query": [
+                    {
+                      "key": "category",
+                      "value": "",
+                      "description": "Category key (e.g. `P`) or name (e.g. `Poor`), case-insensitive. An unknown category returns `400`.",
+                      "disabled": true
+                    },
+                    {
+                      "key": "nsfw",
+                      "value": "",
+                      "description": "Filter explicit content: `true` returns only NSFW insults, `false` only SFW ones. Omit it to include both.",
+                      "disabled": true
+                    }
+                  ]
+                },
+                "auth": {
+                  "type": "noauth"
+                },
+                "description": "One random active insult, optionally limited by `category` and `nsfw`. Never cached: every call can return a different insult. Not rate limited."
+              },
+              "status": "A random insult.",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"content\": \"Yo momma is so fat she needs two time zones.\",\n  \"reference_id\": \"SNORT_MQ==\",\n  \"category\": \"fat\",\n  \"nsfw\": false,\n  \"status\": \"A\",\n  \"added\": \"2 days ago\",\n  \"by\": \"Mike R.\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "List active insult reference IDs",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v2.0.0/insults/reference-ids/",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v2.0.0",
+                "insults",
+                "reference-ids",
+                ""
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "",
+                  "description": "A page number within the paginated result set.",
+                  "disabled": true
+                },
+                {
+                  "key": "search",
+                  "value": "",
+                  "description": "Only return reference IDs containing this text, case-insensitive (e.g. `giggle` or `Mg==`), still in alphabetical order. Use it for autocomplete instead of downloading every page. Omit it to list every ID.",
+                  "disabled": true
+                }
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "A page of the reference IDs of every active insult, 10 per page and sorted so paging is stable. Narrow it with `search`. Pass an ID to `GET /api/v2.0.0/insults/{reference_id}/` for the full insult. Not rate limited."
+          },
+          "response": [
+            {
+              "name": "Reference IDs",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v2.0.0/insults/reference-ids/",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v2.0.0",
+                    "insults",
+                    "reference-ids",
+                    ""
+                  ],
+                  "query": [
+                    {
+                      "key": "page",
+                      "value": "",
+                      "description": "A page number within the paginated result set.",
+                      "disabled": true
+                    },
+                    {
+                      "key": "search",
+                      "value": "",
+                      "description": "Only return reference IDs containing this text, case-insensitive (e.g. `giggle` or `Mg==`), still in alphabetical order. Use it for autocomplete instead of downloading every page. Omit it to list every ID.",
+                      "disabled": true
+                    }
+                  ]
+                },
+                "auth": {
+                  "type": "noauth"
+                },
+                "description": "A page of the reference IDs of every active insult, 10 per page and sorted so paging is stable. Narrow it with `search`. Pass an ID to `GET /api/v2.0.0/insults/{reference_id}/` for the full insult. Not rate limited."
+              },
+              "status": "A page of reference IDs.",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"count\": 214,\n  \"next\": \"https://api.yo-momma.io/api/v2.0.0/insults/reference-ids/?page=2\",\n  \"previous\": null,\n  \"results\": [\n    \"CACKLE_NDQ5\",\n    \"CHUCKLE_NDUz\",\n    \"GIGGLE_Mg==\"\n  ]\n}"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Insult Categories",
+      "description": "Categories and the themes they belong to.",
+      "item": [
+        {
+          "name": "List categories by theme",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v2.0.0/categories/",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v2.0.0",
+                "categories",
+                ""
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Every public category, grouped by theme and keyed by category key, with its name, description and number of active insults. Use either the key or the name wherever the API takes a category."
+          },
+          "response": [
+            {
+              "name": "Categories",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v2.0.0/categories/",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v2.0.0",
+                    "categories",
+                    ""
+                  ]
+                },
+                "auth": {
+                  "type": "noauth"
+                },
+                "description": "Every public category, grouped by theme and keyed by category key, with its name, description and number of active insults. Use either the key or the name wherever the API takes a category."
+              },
+              "status": "Categories grouped by theme.",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"help_text\": \"Here is a list of all available Insult Categories. Wherever the API takes a category, it accepts either the key or the name, case-insensitive. Ex: `/api/v2.0.0/categories/p/insults/` and `/api/v2.0.0/categories/POOR/insults/` return the same insults.\",\n  \"results\": {\n    \"Yo Momma\": {\n      \"theme_description\": \"Classic yo momma jokes.\",\n      \"categories\": {\n        \"F\": {\n          \"name\": \"fat\",\n          \"description\": \"\",\n          \"count\": 80\n        },\n        \"P\": {\n          \"name\": \"poor\",\n          \"description\": \"\",\n          \"count\": 134\n        }\n      }\n    }\n  }\n}"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Joke Reporting",
+      "description": "Flag a joke for moderator review.",
+      "item": [
+        {
+          "name": "Report a joke for review",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v2.0.0/reports/",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v2.0.0",
+                "reports",
+                ""
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"insult_reference_id\": \"SNORT_MQ==\",\n  \"review_type\": \"RE\",\n  \"anonymous\": true,\n  \"rationale_for_review\": \"This joke is explicit and should be marked NSFW so it does not show up in SFW results.\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Flag a joke for moderator review. A valid report opens a GitHub issue for the moderation team; the response links to it.\n\n`rationale_for_review` must be at least 70 characters. Reports can be anonymous; otherwise first and last name are required, and an email is required when `post_review_contact_desired` is true."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "GraphQL",
+      "description": "Read-only GraphQL queries at `{{baseUrl}}/graphql/`. Open `/graphql/` in a browser for the GraphiQL playground.",
+      "item": [
+        {
+          "name": "Random insult",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/graphql/",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "graphql",
+                ""
+              ]
+            },
+            "body": {
+              "mode": "graphql",
+              "graphql": {
+                "query": "query RandomInsult($category: String) {\n  randomInsult(category: $category) {\n    referenceId\n    content\n    nsfw\n    status\n    addedOn\n  }\n}",
+                "variables": "{\n  \"category\": \"P\"\n}"
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "A random active insult, optionally from one category (key or name)."
+          },
+          "response": []
+        },
+        {
+          "name": "Insult by reference ID",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/graphql/",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "graphql",
+                ""
+              ]
+            },
+            "body": {
+              "mode": "graphql",
+              "graphql": {
+                "query": "query InsultById($referenceId: ID!) {\n  insultById(referenceId: $referenceId) {\n    referenceId\n    content\n    nsfw\n    status\n    addedOn\n  }\n}",
+                "variables": "{\n  \"referenceId\": \"{{reference_id}}\"\n}"
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "One insult by its reference ID."
+          },
+          "response": []
+        },
+        {
+          "name": "Insults by category",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/graphql/",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "graphql",
+                ""
+              ]
+            },
+            "body": {
+              "mode": "graphql",
+              "graphql": {
+                "query": "query InsultsByCategory($category: String!, $offset: Int, $limit: Int) {\n  insultsByCategory(category: $category, offset: $offset, limit: $limit) {\n    totalCount\n    items {\n      referenceId\n      content\n      nsfw\n      status\n      addedOn\n    }\n  }\n}",
+                "variables": "{\n  \"category\": \"P\",\n  \"offset\": 0,\n  \"limit\": 10\n}"
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "A page of insults in one category. `totalCount` is the number of matches."
+          },
+          "response": []
+        },
+        {
+          "name": "Insults by status",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/graphql/",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "graphql",
+                ""
+              ]
+            },
+            "body": {
+              "mode": "graphql",
+              "graphql": {
+                "query": "query InsultsByStatus($status: String!, $offset: Int, $limit: Int) {\n  insultsByStatus(status: $status, offset: $offset, limit: $limit) {\n    totalCount\n    items {\n      referenceId\n      content\n      nsfw\n      status\n      addedOn\n    }\n  }\n}",
+                "variables": "{\n  \"status\": \"A\",\n  \"offset\": 0,\n  \"limit\": 10\n}"
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "A page of insults with one moderation status, e.g. `A` (active)."
+          },
+          "response": []
+        },
+        {
+          "name": "Insults by classification",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/graphql/",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "graphql",
+                ""
+              ]
+            },
+            "body": {
+              "mode": "graphql",
+              "graphql": {
+                "query": "query InsultsByClassification($nsfw: Boolean!, $offset: Int, $limit: Int) {\n  insultsByClassification(nsfw: $nsfw, offset: $offset, limit: $limit) {\n    totalCount\n    items {\n      referenceId\n      content\n      nsfw\n      status\n      addedOn\n    }\n  }\n}",
+                "variables": "{\n  \"nsfw\": false,\n  \"offset\": 0,\n  \"limit\": 10\n}"
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "A page of insults that are, or aren't, NSFW."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Health & Status Check",
+      "description": "Liveness and dependency checks.",
+      "item": [
+        {
+          "name": "Service health heartbeat",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/health/",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "health",
+                ""
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Checks the service's dependencies. Responds `503` with `status: degraded` when the database, GraphQL or (if enabled) LaunchDarkly is unhealthy, otherwise `200`.\n\n`loki` reports log forwarding for the worker that answered: `Actively Forwarded` (configured and the latest push succeeded), `Configured - Not Forwarding` (configured but nothing delivered yet, or the latest push failed) or `Disabled` (not configured). It is informational and never makes the service degraded.\n\nNever cached and not rate limited."
+          },
+          "response": [
+            {
+              "name": "Healthy",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/health/",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "health",
+                    ""
+                  ]
+                },
+                "auth": {
+                  "type": "noauth"
+                },
+                "description": "Checks the service's dependencies. Responds `503` with `status: degraded` when the database, GraphQL or (if enabled) LaunchDarkly is unhealthy, otherwise `200`.\n\n`loki` reports log forwarding for the worker that answered: `Actively Forwarded` (configured and the latest push succeeded), `Configured - Not Forwarding` (configured but nothing delivered yet, or the latest push failed) or `Disabled` (not configured). It is informational and never makes the service degraded.\n\nNever cached and not rate limited."
+              },
+              "status": "All checks healthy.",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"status\": \"ok\",\n  \"database\": \"ok\",\n  \"graphql\": \"ok\",\n  \"launchdarkly\": \"ok\",\n  \"loki\": \"Actively Forwarded\",\n  \"timestamp\": \"2026-10-16T10:04:41.581040+00:00\"\n}"
+            },
+            {
+              "name": "Degraded",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/health/",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "health",
+                    ""
+                  ]
+                },
+                "auth": {
+                  "type": "noauth"
+                },
+                "description": "Checks the service's dependencies. Responds `503` with `status: degraded` when the database, GraphQL or (if enabled) LaunchDarkly is unhealthy, otherwise `200`.\n\n`loki` reports log forwarding for the worker that answered: `Actively Forwarded` (configured and the latest push succeeded), `Configured - Not Forwarding` (configured but nothing delivered yet, or the latest push failed) or `Disabled` (not configured). It is informational and never makes the service degraded.\n\nNever cached and not rate limited."
+              },
+              "status": "One or more checks degraded.",
+              "code": 503,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"status\": \"degraded\",\n  \"database\": \"unavailable\",\n  \"graphql\": \"ok\",\n  \"launchdarkly\": \"not_initialized\",\n  \"loki\": \"Configured - Not Forwarding\",\n  \"timestamp\": \"2026-10-16T10:04:41.581040+00:00\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "Liveness probe",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/ping/",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "ping",
+                ""
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Returns `{\"status\": \"ok\"}` whenever the server can answer requests. It checks nothing else; use `GET /api/health/` for dependency checks. Never cached and not rate limited."
+          },
+          "response": [
+            {
+              "name": "Alive",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/ping/",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "ping",
+                    ""
+                  ]
+                },
+                "auth": {
+                  "type": "noauth"
+                },
+                "description": "Returns `{\"status\": \"ok\"}` whenever the server can answer requests. It checks nothing else; use `GET /api/health/` for dependency checks. Never cached and not rate limited."
+              },
+              "status": "The server is up.",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"status\": \"ok\"\n}"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Documentation",
+      "description": "This API's OpenAPI schema.",
+      "item": [
+        {
+          "name": "Download the OpenAPI schema",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/schema/",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "schema",
+                ""
+              ],
+              "query": [
+                {
+                  "key": "format",
+                  "value": "",
+                  "description": "",
+                  "disabled": true
+                },
+                {
+                  "key": "lang",
+                  "value": "",
+                  "description": "",
+                  "disabled": true
+                }
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "This API's OpenAPI 3 description: YAML by default, JSON with `?format=json`. Browse it at `/api/swagger/` or `/api/redoc/`."
+          },
+          "response": []
+        }
+      ]
+    }
+  ],
+  "auth": {
+    "type": "apikey",
+    "apikey": [
+      {
+        "key": "key",
+        "value": "Authorization",
+        "type": "string"
+      },
+      {
+        "key": "value",
+        "value": "Token {{token}}",
+        "type": "string"
+      },
+      {
+        "key": "in",
+        "value": "header",
+        "type": "string"
+      }
+    ]
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "https://api.yo-momma.io",
+      "type": "string",
+      "description": "API host. Change it to run the collection against a local server."
+    },
+    {
+      "key": "token",
+      "value": "",
+      "type": "string",
+      "description": "Set by **Log in and get a token**, cleared by **Log out**."
+    },
+    {
+      "key": "username",
+      "value": "",
+      "type": "string",
+      "description": "Your account's username. Set it as a current value."
+    },
+    {
+      "key": "password",
+      "value": "",
+      "type": "string",
+      "description": "Your account's password. Set it as a current value."
+    },
+    {
+      "key": "new_password",
+      "value": "",
+      "type": "string",
+      "description": "Used by **Change my password** and **Set a new password from a reset email**."
+    },
+    {
+      "key": "email",
+      "value": "",
+      "type": "string",
+      "description": "Used by **Register an account** and **Request a password reset email**."
+    },
+    {
+      "key": "reference_id",
+      "value": "SNORT_OTMy",
+      "type": "string",
+      "description": "An insult's reference ID, e.g. from **List active insult reference IDs**."
+    },
+    {
+      "key": "category_name",
+      "value": "poor",
+      "type": "string",
+      "description": "A category key or name, e.g. `p` or `poor`, from **List categories by theme**."
+    },
+    {
+      "key": "user_id",
+      "value": "",
+      "type": "string",
+      "description": "A user's numeric ID, from **Get my account**."
+    },
+    {
+      "key": "uid",
+      "value": "",
+      "type": "string",
+      "description": "The `uid` from a password reset email link."
+    },
+    {
+      "key": "reset_token",
+      "value": "",
+      "type": "string",
+      "description": "The `token` from a password reset email link."
+    }
+  ]
+}

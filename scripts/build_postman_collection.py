@@ -1,0 +1,470 @@
+#!/usr/bin/env python3
+"""Build the Postman collection from the OpenAPI schema.
+
+    .venv/bin/python scripts/build_postman_collection.py
+
+Reads schema/schema.yaml (regenerate it first with `task schema`) and writes
+docs/postman/the-dozens-api.postman_collection.json. Every REST request,
+query parameter, example body and saved example response comes from the
+schema, so the collection can't drift from the API as long as this is re-run
+after the schema changes. GraphQL isn't in the OpenAPI schema, so its
+requests are written out below.
+
+The collection has a fixed _postman_id, so importing a new build into Postman
+offers to replace the existing copy instead of adding a second one.
+"""
+
+from __future__ import annotations
+
+import json
+import re
+import uuid
+from pathlib import Path
+
+import yaml
+
+ROOT = Path(__file__).resolve().parents[1]
+SCHEMA = ROOT / "schema" / "schema.yaml"
+OUTPUT = ROOT / "docs" / "postman" / "the-dozens-api.postman_collection.json"
+
+BASE_URL = "https://api.yo-momma.io"
+COLLECTION_NAME = "The Dozens API"
+POSTMAN_SCHEMA = "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+METHODS = ("get", "post", "put", "patch", "delete")
+
+# Folders in display order, named after the schema's tags.
+FOLDERS = [
+    "Authentication",
+    "Users",
+    "Insults",
+    "Insult Categories",
+    "Joke Reporting",
+    "GraphQL",
+    "Health & Status Check",
+    "Documentation",
+]
+
+# Path parameters and the collection variable each one reads.
+PATH_VARIABLES = {
+    "reference_id": "reference_id",
+    "category_name": "category_name",
+    "id": "user_id",
+}
+
+# Values for request-body fields that have no example in the schema.
+FIELD_VALUES = {
+    "username": "{{username}}",
+    "password": "{{password}}",
+    "current_password": "{{password}}",
+    "new_password": "{{new_password}}",
+    "email": "{{email}}",
+    "uid": "{{uid}}",
+    "token": "{{reset_token}}",
+}
+
+VARIABLES = [
+    (
+        "baseUrl",
+        BASE_URL,
+        "API host. Change it to run the collection against a local server.",
+    ),
+    ("token", "", "Set by **Log in and get a token**, cleared by **Log out**."),
+    ("username", "", "Your account's username. Set it as a current value."),
+    ("password", "", "Your account's password. Set it as a current value."),
+    (
+        "new_password",
+        "",
+        "Used by **Change my password** and **Set a new password from a reset email**.",
+    ),
+    (
+        "email",
+        "",
+        "Used by **Register an account** and **Request a password reset email**.",
+    ),
+    (
+        "reference_id",
+        "SNORT_OTMy",
+        "An insult's reference ID, e.g. from **List active insult reference IDs**.",
+    ),
+    (
+        "category_name",
+        "poor",
+        "A category key or name, e.g. `p` or `poor`, from **List categories by theme**.",
+    ),
+    ("user_id", "", "A user's numeric ID, from **Get my account**."),
+    ("uid", "", "The `uid` from a password reset email link."),
+    ("reset_token", "", "The `token` from a password reset email link."),
+]
+
+DESCRIPTION = """\
+Yo' momma jokes over REST and GraphQL.
+
+- **Base URL:** `{{baseUrl}}`, set to https://api.yo-momma.io
+- **Reference:** [ReDoc](https://api.yo-momma.io/api/redoc/) and \
+[Swagger UI](https://api.yo-momma.io/api/swagger/)
+
+## Signing in
+
+1. In the collection's **Variables** tab, put your `username` and `password` \
+in the **Current value** column. Current values stay on your machine; initial \
+values are visible to anyone who can see the collection.
+2. Send **Authentication → Log in and get a token**. Its script saves the token \
+to the `token` variable.
+3. Requests that need a token inherit the collection's auth, which sends \
+`Authorization: Token {{token}}`. Public requests send no auth header, \
+because an empty token would be rejected.
+4. **Log out** deletes the token on the server and clears the variable.
+
+## Rate limits
+
+| Requests | Limit |
+|----------|-------|
+| Anonymous (counted by IP address) | 60 per minute |
+| Signed in (counted per user) | 120 per minute |
+| Log in, sign-up, password reset and change (shared) | 5 per minute |
+| Joke reports | 10 per hour |
+
+Random insults, reference IDs, health checks and the docs aren't limited, and \
+cached GET responses don't count. Over a limit, the API answers \
+`429 Too Many Requests` with a `Retry-After` header.
+
+## Submitting insults
+
+New insults wait for a moderator's review. While an insult is pending, its \
+owner can delete it but not edit it (`409 Conflict`), and an approved insult \
+goes back into review when it's edited.
+
+## Careful with
+
+- **Report a joke for review** opens a real GitHub issue for the moderators. \
+Only send real reports.
+- **Register an account** and **Request a password reset email** send email.
+
+_Built from the OpenAPI schema by `scripts/build_postman_collection.py`; edit \
+that script, not this collection._
+"""
+
+LOGIN_SCRIPT = [
+    'pm.test("Logged in", () => pm.response.to.have.status(200));',
+    "const token = pm.response.json().auth_token;",
+    "if (token) {",
+    '    pm.collectionVariables.set("token", token);',
+    "}",
+]
+LOGOUT_SCRIPT = [
+    'pm.test("Logged out", () => pm.response.to.have.status(204));',
+    "if (pm.response.code === 204) {",
+    '    pm.collectionVariables.set("token", "");',
+    "}",
+]
+SCRIPTS = {
+    ("post", "/auth/token/login/"): LOGIN_SCRIPT,
+    ("post", "/auth/token/logout/"): LOGOUT_SCRIPT,
+}
+
+PAGE_ITEMS = """
+    totalCount
+    items {
+      referenceId
+      content
+      nsfw
+      status
+      addedOn
+    }"""
+INSULT_FIELDS = """
+    referenceId
+    content
+    nsfw
+    status
+    addedOn"""
+GRAPHQL_REQUESTS = [
+    (
+        "Random insult",
+        "A random active insult, optionally from one category (key or name).",
+        "query RandomInsult($category: String) {\n"
+        "  randomInsult(category: $category) {" + INSULT_FIELDS + "\n  }\n}",
+        {"category": "P"},
+    ),
+    (
+        "Insult by reference ID",
+        "One insult by its reference ID.",
+        "query InsultById($referenceId: ID!) {\n"
+        "  insultById(referenceId: $referenceId) {" + INSULT_FIELDS + "\n  }\n}",
+        {"referenceId": "{{reference_id}}"},
+    ),
+    (
+        "Insults by category",
+        "A page of insults in one category. `totalCount` is the number of matches.",
+        "query InsultsByCategory($category: String!, $offset: Int, $limit: Int) {\n"
+        "  insultsByCategory(category: $category, offset: $offset, limit: $limit) {"
+        + PAGE_ITEMS
+        + "\n  }\n}",
+        {"category": "P", "offset": 0, "limit": 10},
+    ),
+    (
+        "Insults by status",
+        "A page of insults with one moderation status, e.g. `A` (active).",
+        "query InsultsByStatus($status: String!, $offset: Int, $limit: Int) {\n"
+        "  insultsByStatus(status: $status, offset: $offset, limit: $limit) {"
+        + PAGE_ITEMS
+        + "\n  }\n}",
+        {"status": "A", "offset": 0, "limit": 10},
+    ),
+    (
+        "Insults by classification",
+        "A page of insults that are, or aren't, NSFW.",
+        "query InsultsByClassification($nsfw: Boolean!, $offset: Int, $limit: Int) {\n"
+        "  insultsByClassification(nsfw: $nsfw, offset: $offset, limit: $limit) {"
+        + PAGE_ITEMS
+        + "\n  }\n}",
+        {"nsfw": False, "offset": 0, "limit": 10},
+    ),
+]
+
+
+def resolve(schema: dict, node: dict) -> dict:
+    """Follow a $ref (or a single-entry allOf) to the component it names."""
+    if "allOf" in node and len(node["allOf"]) == 1:
+        node = node["allOf"][0]
+    while "$ref" in node:
+        node = schema["components"]["schemas"][node["$ref"].rsplit("/", 1)[-1]]
+    return node
+
+
+def needs_token(operation: dict) -> bool:
+    # drf-spectacular lists {} among the options when a token is optional.
+    options = operation.get("security", [])
+    return bool(options) and {} not in options
+
+
+def build_url(path: str, operation: dict) -> dict:
+    segments = [
+        f":{segment[1:-1]}" if segment.startswith("{") else segment
+        for segment in path.strip("/").split("/")
+    ]
+    if path.endswith("/"):
+        segments.append("")
+    url = {
+        "raw": "{{baseUrl}}/" + "/".join(segments),
+        "host": ["{{baseUrl}}"],
+        "path": segments,
+    }
+    query, variables = [], []
+    for param in operation.get("parameters", []):
+        description = param.get("description", "")
+        if param["in"] == "query":
+            example = param.get("example", param.get("schema", {}).get("example", ""))
+            query.append(
+                {
+                    "key": param["name"],
+                    "value": (
+                        str(example).lower()
+                        if isinstance(example, bool)
+                        else str(example)
+                    ),
+                    "description": description,
+                    "disabled": not param.get("required", False),
+                }
+            )
+        elif param["in"] == "path":
+            variables.append(
+                {
+                    "key": param["name"],
+                    "value": "{{" + PATH_VARIABLES[param["name"]] + "}}",
+                    "description": description,
+                }
+            )
+    if query:
+        url["query"] = query
+        enabled = [f"{q['key']}={q['value']}" for q in query if not q["disabled"]]
+        if enabled:
+            url["raw"] += "?" + "&".join(enabled)
+    if variables:
+        url["variable"] = variables
+    return url
+
+
+def example_body(schema: dict, operation: dict) -> object | None:
+    content = (
+        operation.get("requestBody", {}).get("content", {}).get("application/json")
+    )
+    if not content:
+        return None
+    if content.get("examples"):
+        return next(iter(content["examples"].values()))["value"]
+    if "example" in content:
+        return content["example"]
+    body = {}
+    for name, prop in resolve(schema, content["schema"]).get("properties", {}).items():
+        prop = resolve(schema, prop)
+        if prop.get("readOnly"):
+            continue
+        if name in FIELD_VALUES:
+            body[name] = FIELD_VALUES[name]
+        elif "example" in prop:
+            body[name] = prop["example"]
+        else:
+            body[name] = {"boolean": False, "integer": 0, "number": 0}.get(
+                prop.get("type"), ""
+            )
+    return body
+
+
+def build_request(schema: dict, path: str, method: str, operation: dict) -> dict:
+    body = example_body(schema, operation)
+    headers = (
+        []
+        if path == "/api/schema/"
+        else [{"key": "Accept", "value": "application/json"}]
+    )
+    request = {
+        "method": method.upper(),
+        "header": headers,
+        "url": build_url(path, operation),
+    }
+    if body is not None:
+        headers.append({"key": "Content-Type", "value": "application/json"})
+        request["body"] = {
+            "mode": "raw",
+            "raw": json.dumps(body, indent=2, ensure_ascii=False),
+            "options": {"raw": {"language": "json"}},
+        }
+    if not needs_token(operation):
+        request["auth"] = {"type": "noauth"}
+    description = operation.get("description", "").strip()
+    if needs_token(operation):
+        description = "**Needs a token.** Log in first.\n\n" + description
+    if description:
+        request["description"] = description
+    return request
+
+
+def saved_responses(operation: dict, request: dict) -> list[dict]:
+    responses = []
+    for code, response in operation.get("responses", {}).items():
+        content = response.get("content", {}).get("application/json", {})
+        examples = content.get("examples") or (
+            {"Example": {"value": content["example"]}} if "example" in content else {}
+        )
+        for key, example in examples.items():
+            if "value" not in example:
+                continue
+            responses.append(
+                {
+                    "name": example.get("summary")
+                    or re.sub(r"(?<!^)(?=[A-Z])", " ", key),
+                    "originalRequest": request,
+                    "status": response.get("description", ""),
+                    "code": int(code),
+                    "_postman_previewlanguage": "json",
+                    "header": [{"key": "Content-Type", "value": "application/json"}],
+                    "body": json.dumps(example["value"], indent=2, ensure_ascii=False),
+                }
+            )
+    return responses
+
+
+def build_item(schema: dict, path: str, method: str, operation: dict) -> dict:
+    request = build_request(schema, path, method, operation)
+    item = {
+        "name": operation.get("summary") or f"{method.upper()} {path}",
+        "request": request,
+        "response": saved_responses(operation, request),
+    }
+    script = SCRIPTS.get((method, path))
+    if script:
+        item["event"] = [
+            {"listen": "test", "script": {"type": "text/javascript", "exec": script}}
+        ]
+    return item
+
+
+def graphql_items() -> list[dict]:
+    items = []
+    for name, description, query, variables in GRAPHQL_REQUESTS:
+        items.append(
+            {
+                "name": name,
+                "request": {
+                    "method": "POST",
+                    "header": [{"key": "Content-Type", "value": "application/json"}],
+                    "url": {
+                        "raw": "{{baseUrl}}/graphql/",
+                        "host": ["{{baseUrl}}"],
+                        "path": ["graphql", ""],
+                    },
+                    "body": {
+                        "mode": "graphql",
+                        "graphql": {
+                            "query": query,
+                            "variables": json.dumps(variables, indent=2),
+                        },
+                    },
+                    "auth": {"type": "noauth"},
+                    "description": description,
+                },
+                "response": [],
+            }
+        )
+    return items
+
+
+def build_collection(schema: dict) -> dict:
+    tag_descriptions = {
+        tag["name"]: tag.get("description", "") for tag in schema.get("tags", [])
+    }
+    folders = {name: [] for name in FOLDERS}
+    for path, operations in schema["paths"].items():
+        for method in METHODS:
+            operation = operations.get(method)
+            if not operation or operation.get("deprecated"):
+                continue
+            tag = (operation.get("tags") or ["Other"])[0]
+            if tag not in folders:
+                raise SystemExit(
+                    f"Add the {tag!r} tag to FOLDERS ({method.upper()} {path})."
+                )
+            folders[tag].append(build_item(schema, path, method, operation))
+    folders["GraphQL"] = graphql_items()
+    tag_descriptions["GraphQL"] = (
+        "Read-only GraphQL queries at `{{baseUrl}}/graphql/`. "
+        "Open `/graphql/` in a browser for the GraphiQL playground."
+    )
+    return {
+        "info": {
+            "_postman_id": str(uuid.uuid5(uuid.NAMESPACE_URL, BASE_URL + "/postman")),
+            "name": COLLECTION_NAME,
+            "description": DESCRIPTION,
+            "schema": POSTMAN_SCHEMA,
+        },
+        "item": [
+            {"name": name, "description": tag_descriptions.get(name, ""), "item": items}
+            for name, items in folders.items()
+            if items
+        ],
+        "auth": {
+            "type": "apikey",
+            "apikey": [
+                {"key": "key", "value": "Authorization", "type": "string"},
+                {"key": "value", "value": "Token {{token}}", "type": "string"},
+                {"key": "in", "value": "header", "type": "string"},
+            ],
+        },
+        "variable": [
+            {"key": key, "value": value, "type": "string", "description": description}
+            for key, value, description in VARIABLES
+        ],
+    }
+
+
+def main() -> None:
+    schema = yaml.safe_load(SCHEMA.read_text())
+    collection = build_collection(schema)
+    OUTPUT.parent.mkdir(parents=True, exist_ok=True)
+    OUTPUT.write_text(json.dumps(collection, indent=2, ensure_ascii=False) + "\n")
+    count = sum(len(folder["item"]) for folder in collection["item"])
+    print(f"Wrote {count} requests to {OUTPUT.relative_to(ROOT)}")
+
+
+if __name__ == "__main__":
+    main()
