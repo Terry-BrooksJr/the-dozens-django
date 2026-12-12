@@ -398,11 +398,14 @@ requiring an account.
 
 ## Rate Limiting
 
-| Caller | Limit | Counted by |
-|--------|-------|------------|
-| Anonymous | **4 requests per minute** | IP address |
-| Signed in (`Authorization: Token <token>`) | **12 requests per minute** | User |
+| Requests | Limit | Counted by |
+|----------|-------|------------|
+| Anonymous | **60 per minute** | IP address |
+| Signed in (`Authorization: Token <token>`) | **120 per minute** | User |
+| Log in, register, password reset and change | **5 per minute**, shared | IP address, or user if signed in |
+| Joke reports (`POST /api/v2.0.0/reports/`) | **10 per hour** | IP address, or user if signed in |
 
+Account and report requests count toward both their own limit and the general one.
 Fetching a random insult, listing reference IDs, the health checks and the docs are
 not limited. GET responses are cached for up to 10 minutes, and a response served from
 the cache doesn't count toward your limit. If you call the API through RapidAPI, your

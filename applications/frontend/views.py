@@ -165,6 +165,8 @@ class ReportJokeView(CreateAPIView):
     # Anonymous reporting is supported. Set explicitly: the Base default
     # (DjangoModelPermissionsOrAnonReadOnly) needs a queryset this view lacks.
     permission_classes = [AllowAny]
+    # Each report opens a GitHub issue, so it gets its own, tighter rate.
+    throttle_scope = "reports"
 
     def format_issue(self, issue_data: dict[str, Any]) -> dict[str, str]:
         """Build the GitHub issue payload for a joke review.

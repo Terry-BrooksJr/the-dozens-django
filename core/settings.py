@@ -1115,13 +1115,29 @@ class Production(Base):
             # DRF runs every throttle on each request. AnonRateThrottle skips
             # signed-in users; UserRateThrottle counts them by user ID (and
             # anonymous callers by IP, where the stricter anon rate wins).
+            # ScopedRateThrottle only acts on views that set throttle_scope:
+            # "auth" (login, sign-up, password reset/change: password guessing
+            # and outgoing email) and "reports" (each opens a GitHub issue).
             # Views with throttle_classes = [] opt out, and responses served
             # by the page cache never reach DRF, so they don't count.
             "DEFAULT_THROTTLE_CLASSES": [
                 "rest_framework.throttling.AnonRateThrottle",
                 "rest_framework.throttling.UserRateThrottle",
+                "rest_framework.throttling.ScopedRateThrottle",
             ],
-            "DEFAULT_THROTTLE_RATES": {"anon": "4/minute", "user": "12/minute"},
+            "DEFAULT_THROTTLE_RATES": {
+                "anon": "60/minute",
+                "user": "120/minute",
+                "auth": "5/minute",
+                "reports": "10/hour",
+            },
+            # Production runs behind one reverse proxy (Traefik), which drops
+            # any X-Forwarded-For the client sent and appends the address it
+            # saw. Take that last entry as the caller's IP. Unset, DRF uses
+            # the whole header, which a client can vary to dodge the limits.
+            # Add 1 for each extra proxy in front (a CDN or load balancer
+            # that Traefik is configured to trust).
+            "NUM_PROXIES": 1,
         },
         environ=False,
     )

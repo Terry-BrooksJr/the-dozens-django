@@ -8,7 +8,7 @@ import hmac
 from django.conf import settings
 from django.contrib import admin
 from django.http import HttpResponseForbidden
-from django.urls import include, path
+from django.urls import include, path, re_path
 from django.views.decorators.cache import never_cache
 from django.views.decorators.csrf import csrf_exempt
 from django_prometheus.exports import ExportToDjangoView
@@ -16,7 +16,11 @@ from rest_framework.routers import DefaultRouter
 
 import applications.API.urls as API_URLS
 import applications.graphQL.urls as GRAPHQL_URL
-from applications.API.auth.auth_endpoints import AccountViewSet, TokenDestroyView
+from applications.API.auth.auth_endpoints import (
+    AccountViewSet,
+    TokenCreateView,
+    TokenDestroyView,
+)
 from applications.frontend.views import (
     LandingPageView,
     PasswordResetPageView,
@@ -28,6 +32,7 @@ from applications.frontend.views import (
 from common.deprecation import deprecated_route
 from common.prometheus_multiproc import collection_lock
 from core.admin_view import grafana_dashboard_view
+
 
 class _AccountRouter(DefaultRouter):
     """DefaultRouter that also skips standard actions set to ``None``.
@@ -112,6 +117,9 @@ urlpatterns = [
         name="password-reset-confirm",
     ),
     path("auth/", include(_account_router.urls)),
+    # Ahead of djoser's own login route, which it shadows: same optional
+    # trailing slash, so neither form skips the "auth" rate limit.
+    re_path(r"^auth/token/login/?$", TokenCreateView.as_view(), name="login"),
     path("auth/", include("djoser.urls.authtoken")),
     # Deprecated aliases for routes that now live under /api/v2.0.0/.
     path(

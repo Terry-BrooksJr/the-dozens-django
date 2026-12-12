@@ -862,6 +862,8 @@ paths:
           description: The account's API token.
         '400':
           description: Wrong username or password.
+        '429':
+          description: API rate limit exceeded
   /auth/token/logout/:
     post:
       operationId: auth_token_destroy
@@ -902,6 +904,8 @@ paths:
               schema:
                 $ref: '#/components/schemas/UserCreate'
           description: ''
+        '429':
+          description: API rate limit exceeded
   /auth/users/{id}/:
     get:
       operationId: auth_users_retrieve
@@ -1117,6 +1121,8 @@ paths:
       responses:
         '204':
           description: Done; no response body.
+        '429':
+          description: API rate limit exceeded
   /auth/users/reset_password_confirm/:
     post:
       operationId: auth_users_reset_password_confirm_create
@@ -1139,6 +1145,8 @@ paths:
       responses:
         '204':
           description: Done; no response body.
+        '429':
+          description: API rate limit exceeded
   /auth/users/set_password/:
     post:
       operationId: auth_users_set_password_create
@@ -1165,6 +1173,8 @@ paths:
           description: Done; no response body.
         '401':
           description: Authentication credentials required
+        '429':
+          description: API rate limit exceeded
 components:
   responses:
     '401':

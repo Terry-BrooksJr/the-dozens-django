@@ -87,6 +87,12 @@ def _unauthorized():
     return StandardErrorResponses.UNAUTHORIZED
 
 
+def _rate_limited():
+    from applications.API.errors import StandardErrorResponses
+
+    return StandardErrorResponses.RATE_LIMIT_EXCEEDED
+
+
 class DjoserUserViewSetScheme(OpenApiViewExtension):
     """Document ``AccountViewSet``, djoser's ``UserViewSet`` (``/auth/users/...``)."""
 
@@ -94,9 +100,14 @@ class DjoserUserViewSetScheme(OpenApiViewExtension):
 
     def view_replacement(self):
         """Return the viewset with every action it still offers documented."""
+        from djoser.conf import settings as djoser_settings
+
         tags = ["Users"]
         token = [{"TokenAuth": []}]
         unauthorized = _unauthorized()
+        # create, set_password and the reset actions share the tight "auth"
+        # rate limit (AccountViewSet.AUTH_SCOPED_ACTIONS), so they can 429.
+        rate_limited = _rate_limited()
 
         @extend_schema_view(
             create=extend_schema(
@@ -107,6 +118,10 @@ class DjoserUserViewSetScheme(OpenApiViewExtension):
                     "Create an account; it can sign in immediately and a welcome "
                     "email is sent. An account is needed to submit insults."
                 ),
+                responses={
+                    201: djoser_settings.SERIALIZERS.user_create,
+                    429: rate_limited,
+                },
             ),
             retrieve=extend_schema(
                 tags=tags,
@@ -176,7 +191,7 @@ class DjoserUserViewSetScheme(OpenApiViewExtension):
                 auth=token,
                 summary="Change my password",
                 description="Requires `current_password` and `new_password`.",
-                responses={204: _NO_CONTENT, 401: unauthorized},
+                responses={204: _NO_CONTENT, 401: unauthorized, 429: rate_limited},
             ),
             reset_password=extend_schema(
                 tags=tags,
@@ -187,26 +202,32 @@ class DjoserUserViewSetScheme(OpenApiViewExtension):
                     "`204` whether or not the address exists, so it can't be used "
                     "to discover accounts."
                 ),
-                responses={204: _NO_CONTENT},
+                responses={204: _NO_CONTENT, 429: rate_limited},
             ),
             reset_password_confirm=extend_schema(
                 tags=tags,
                 auth=[],
                 summary="Set a new password from a reset email",
                 description="Uses the `uid` and `token` from the reset email.",
-                responses={204: _NO_CONTENT},
+                responses={204: _NO_CONTENT, 429: rate_limited},
             ),
         )
-        class DocumentedUserViewSet(self.target_class):  # pylint: disable=inherit-non-class
+        class DocumentedUserViewSet(
+            self.target_class
+        ):  # pylint: disable=inherit-non-class
             pass
 
         return DocumentedUserViewSet
 
 
 class DjoserTokenCreateViewScheme(OpenApiViewExtension):
-    """Document djoser's ``TokenCreateView`` (``/auth/token/login/``)."""
+    """Document the login view (``/auth/token/login/``).
 
-    target_class = "djoser.views.TokenCreateView"
+    That route is served by our subclass of djoser's ``TokenCreateView``,
+    which adds the "auth" rate limit; extensions match the exact class.
+    """
+
+    target_class = "applications.API.auth.auth_endpoints.TokenCreateView"
 
     def view_replacement(self):
         """Return the login view with its request and response documented."""
@@ -239,12 +260,15 @@ class DjoserTokenCreateViewScheme(OpenApiViewExtension):
                         ],
                     ),
                     400: OpenApiResponse(description="Wrong username or password."),
+                    429: _rate_limited(),
                 },
             )
         )
         # target_class is the view class this extension wraps (a class at
         # runtime); pylint can't infer that from drf-spectacular's typing.
-        class DocumentedTokenCreateView(self.target_class):  # pylint: disable=inherit-non-class
+        class DocumentedTokenCreateView(
+            self.target_class
+        ):  # pylint: disable=inherit-non-class
             pass
 
         return DocumentedTokenCreateView
@@ -270,7 +294,9 @@ class SpectacularSchemaViewScheme(OpenApiViewExtension):
                 ),
             )
         )
-        class DocumentedSchemaView(self.target_class):  # pylint: disable=inherit-non-class
+        class DocumentedSchemaView(
+            self.target_class
+        ):  # pylint: disable=inherit-non-class
             pass
 
         return DocumentedSchemaView
