@@ -9,7 +9,7 @@ This file provides guidance to WARP (warp.dev) when working with code in this re
 ## Quick Start
 
 1. **Environment Setup**: Ensure you have Doppler CLI installed and configured with project tokens
-2. **Installation**: `task install` (installs Poetry dependencies)
+2. **Installation**: `task install` (`uv sync` of the locked dependencies, including the dev and test groups)
 3. **Database**: `task db_sync` (runs migrations)
 4. **Development Server**: `task run:dev -- 8000` (starts on port 8000)
 
@@ -17,7 +17,7 @@ This file provides guidance to WARP (warp.dev) when working with code in this re
 
 | Command | Purpose | Notes |
 |---------|---------|-------|
-| `task install` | Install dependencies via Poetry | Creates venv, installs packages |
+| `task install` | Install dependencies via uv | `uv sync --group test --group dev` from `uv.lock` |
 | `task run:dev -- <port>` | Start development server | Default uses gunicorn with reload |
 | `task run:prod -- <port>` | Start production server | Includes install, migrate, serve |
 | `task db_sync` | Make and run migrations | Requires DOPPLER_TOKEN, PATH_TO_DB_ROOT_CERT |
@@ -65,7 +65,7 @@ The project uses **django-configurations** with four environment classes:
 
 ## Dependencies & Tooling
 
-**Package Management**: Poetry for dependency resolution, with `task freeze` to export requirements.txt files
+**Package Management**: uv; `uv.lock` is the source of truth. `task freeze` runs `uv lock` and regenerates `requirements/{base,dev,test}.txt` with `uv export`. Never edit those files by hand: the Docker image installs `requirements/base.txt` with `pip --no-deps`. See "Updating dependencies" in README.md.
 
 **Secret Management**: Doppler CLI injects environment variables into all task commands
 
