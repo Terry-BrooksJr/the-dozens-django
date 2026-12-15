@@ -15,10 +15,12 @@ Features:
 import hashlib
 import os
 from collections.abc import Callable
+from functools import partial
 from typing import Any, ClassVar
 
 from django.conf import settings
 from django.core.cache import cache
+from django.db import transaction
 from django.db.models import Model, QuerySet
 from django.db.models.signals import post_delete, post_save
 from django.dispatch import receiver
@@ -74,12 +76,23 @@ class NeverCacheMixin(TemplateView):
 # ===================================================================
 
 
+# Models that some view caches data under, as "<Model>:<View>:...". Filled in by
+# CachedResponseMixin; invalidate_cache() clears those keys when one changes.
+_CACHED_VIEW_MODELS: set[type[Model]] = set()
+
+
 class CachedResponseMixin(GenericAPIView):
     """API view mixin that caches responses and bulk querysets.
 
     Integrates with the generalized cache managers and applies configured
     ``select_related``/``prefetch_related`` optimizations to bulk reads.
     """
+
+    def __init_subclass__(cls, **kwargs: Any) -> None:
+        """Have changes to the view's ``primary_model`` clear its cached data."""
+        super().__init_subclass__(**kwargs)
+        if primary_model := getattr(cls, "primary_model", None):
+            _CACHED_VIEW_MODELS.add(primary_model)
 
     def __init__(self, *args, **kwargs):
         """Read and validate the view's bulk-optimization settings.
@@ -633,48 +646,59 @@ def invalidation_reason(signal, kwargs: dict) -> str:
     return "unknown_signal"
 
 
+def clear_view_caches(model_name: str) -> None:
+    """
+    Delete everything views cached for a model (keys ``<model_name>:*``).
+
+    ``delete_pattern`` finds the keys with SCAN. Don't use ``cache.keys()``: its
+    KEYS command blocks the cache server while it reads every key, and cache
+    users with restricted permissions often can't run it.
+    """
+    if not hasattr(cache, "delete_pattern"):  # e.g. LocMemCache
+        logger.debug("Cache backend does not support pattern deletion")
+        return
+
+    pattern = f"{model_name}:*"
+    try:
+        # itersize: keys checked per round trip (django-redis defaults to 10).
+        deleted = cache.delete_pattern(pattern, itersize=1000)
+    except Exception as e:
+        logger.warning(f"Failed to clear cache pattern {pattern}: {e}")
+        return
+
+    if deleted:
+        metrics.increment_cache(model_name, "invalidated", reason="pattern_delete")
+        logger.info(f"Cache invalidated for model: {model_name}, keys: {deleted}")
+
+
 @receiver([post_save, post_delete])
 def invalidate_cache(sender: Model, **kwargs: Any) -> None:
     """
-    Enhanced cache invalidation that works with the generalized cache framework.
+    Clear what is cached for a model when one of its rows changes.
+
+    Runs for every model, so it does nothing for those with no cache manager
+    and no cached views.
     """
     model_name: str = sender.__name__
     signal = kwargs.get("signal")
     reason = invalidation_reason(signal, kwargs)
     logger.debug(f"Signal Received For {model_name} (reason={reason})")
 
-    # First, try to invalidate any registered cache managers for this model
-    managers_invalidated = False
+    # Invalidate any registered cache managers for this model
     for manager_name, manager in cache_registry.items():
         if hasattr(manager, "model_class") and manager.model_class == sender:
             try:
                 manager.invalidate_cache(reason)
-                managers_invalidated = True
                 logger.debug(f"Invalidated manager {manager_name} for {model_name}")
             except Exception as e:
                 logger.warning(f"Error invalidating manager {manager_name}: {e}")
 
-    # Fallback to pattern-based cache invalidation
-    if not managers_invalidated:
-        cache_key_pattern: str = f"{model_name}:*"
-        logger.debug(f"Fallback: Searching For Cache Key Pattern: {cache_key_pattern}")
-
-        if hasattr(cache, "keys"):
-            try:
-                if cache_keys := cache.keys(cache_key_pattern):
-                    cache.delete_many(cache_keys)
-                    metrics.increment_cache(
-                        model_name, "invalidated", reason="pattern_delete"
-                    )
-                    logger.info(
-                        f"Cache invalidated for model: {model_name}, keys: {len(cache_keys)}"
-                    )
-                else:
-                    logger.debug(
-                        f"No cache keys found for pattern: {cache_key_pattern}"
-                    )
-            except Exception as e:
-                logger.warning(f"Error with pattern-based invalidation: {e}")
+    # Clear cached views after the commit: any earlier, and another request
+    # could cache the old rows again before the change is visible to it.
+    if sender in _CACHED_VIEW_MODELS:
+        transaction.on_commit(
+            partial(clear_view_caches, model_name), using=kwargs.get("using")
+        )
 
 
 # ===================================================================

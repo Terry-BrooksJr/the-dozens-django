@@ -598,25 +598,68 @@ def test_invalidate_cache_uses_registered_manager(monkeypatch, metrics_spy):
     metrics_spy.increment_cache.assert_not_called()
 
 
-def test_invalidate_cache_falls_back_to_pattern_delete(monkeypatch, metrics_spy):
+def test_cached_views_register_their_primary_model():
+    assert Insult in performance._CACHED_VIEW_MODELS
+
+
+def test_invalidate_cache_clears_cached_views_alongside_managers(
+    monkeypatch, metrics_spy, django_capture_on_commit_callbacks
+):
     fake_registry = FakeRegistry()
-    monkeypatch.setattr(performance, "cache_registry", fake_registry)
-
-    keys_spy = MagicMock(return_value=["Insult:a", "Insult:b"])
-    delete_many_spy = MagicMock()
+    fake_manager = FakeManager(model_class=Insult)
+    fake_registry.register("insult_manager", fake_manager)
     mock_cache = MagicMock()
-    mock_cache.keys = keys_spy
-    mock_cache.delete_many = delete_many_spy
-
+    mock_cache.delete_pattern.return_value = 2
+    monkeypatch.setattr(performance, "cache_registry", fake_registry)
     monkeypatch.setattr(performance, "cache", mock_cache)
 
-    performance.invalidate_cache(sender=Insult, signal=post_delete)
+    with django_capture_on_commit_callbacks(execute=True):
+        performance.invalidate_cache(sender=Insult, signal=post_delete)
+        # Not before the commit, or the old rows could be cached again.
+        mock_cache.delete_pattern.assert_not_called()
 
-    keys_spy.assert_called_once_with("Insult:*")
-    delete_many_spy.assert_called_once_with(["Insult:a", "Insult:b"])
+    fake_manager.invalidate_cache.assert_called_once_with("post_delete")
+    mock_cache.delete_pattern.assert_called_once_with("Insult:*", itersize=1000)
+    mock_cache.keys.assert_not_called()
     metrics_spy.increment_cache.assert_called_once_with(
         "Insult", "invalidated", reason="pattern_delete"
     )
+
+
+def test_invalidate_cache_leaves_cache_alone_for_models_without_cached_views(
+    monkeypatch, metrics_spy, django_capture_on_commit_callbacks
+):
+    mock_cache = MagicMock()
+    monkeypatch.setattr(performance, "cache_registry", FakeRegistry())
+    monkeypatch.setattr(performance, "cache", mock_cache)
+
+    with django_capture_on_commit_callbacks(execute=True) as callbacks:
+        performance.invalidate_cache(
+            sender=get_user_model(), signal=post_save, created=True
+        )
+
+    assert callbacks == []
+    assert mock_cache.mock_calls == []
+
+
+def test_clear_view_caches_survives_cache_errors(monkeypatch, metrics_spy):
+    mock_cache = MagicMock()
+    mock_cache.delete_pattern.side_effect = RuntimeError("no permission")
+    monkeypatch.setattr(performance, "cache", mock_cache)
+
+    performance.clear_view_caches("Insult")
+
+    metrics_spy.increment_cache.assert_not_called()
+
+
+def test_clear_view_caches_skips_backends_without_pattern_deletion(
+    monkeypatch, metrics_spy
+):
+    monkeypatch.setattr(performance, "cache", MagicMock(spec=["get", "set"]))
+
+    performance.clear_view_caches("Insult")
+
+    metrics_spy.increment_cache.assert_not_called()
 
 
 # ---------------------------------------------------------------------

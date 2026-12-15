@@ -510,7 +510,7 @@ class Insult(
                     # rejected, pending, flagged, or removed submissions.
                     if active_only:
                         return cls.objects.get(insult_id=pk, status=cls.STATUS.ACTIVE)
-                    return cls.object.get(insult_id=pk)
+                    return cls.objects.get(insult_id=pk)
                 except cls.DoesNotExist:
                     logger.warning(f"Insult with Insult ID {pk} does not exist.")
                     return None

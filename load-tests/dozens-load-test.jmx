@@ -89,7 +89,6 @@ Options (-Jname=value) and defaults:
               <stringProp name="JSONPostProcessor.referenceNames">authToken</stringProp>
               <stringProp name="JSONPostProcessor.jsonPathExprs">$.auth_token</stringProp>
               <stringProp name="JSONPostProcessor.match_numbers">1</stringProp>
-              <stringProp name="Sample.scope">children</stringProp>
               <stringProp name="JSONPostProcessor.defaultValues">NOT_FOUND</stringProp>
             </JSONPostProcessor>
             <hashTree />
@@ -736,7 +735,6 @@ Options (-Jname=value) and defaults:
             <stringProp name="JSONPostProcessor.referenceNames">userId</stringProp>
             <stringProp name="JSONPostProcessor.jsonPathExprs">$.id</stringProp>
             <stringProp name="JSONPostProcessor.match_numbers">1</stringProp>
-            <stringProp name="Sample.scope">children</stringProp>
             <stringProp name="JSONPostProcessor.defaultValues">NOT_FOUND</stringProp>
           </JSONPostProcessor>
           <hashTree />
