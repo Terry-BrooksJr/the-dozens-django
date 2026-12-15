@@ -72,7 +72,9 @@ class CanonicalRouteTests(TestCase):
                 self.assertIs(resolve(expected_path).func.cls, view_cls)
 
     def test_fixed_sub_paths_are_not_captured_as_reference_ids(self):
-        self.assertEqual(resolve("/api/v2.0.0/insults/random/").url_name, "insult-random")
+        self.assertEqual(
+            resolve("/api/v2.0.0/insults/random/").url_name, "insult-random"
+        )
         self.assertEqual(
             resolve("/api/v2.0.0/insults/reference-ids/").url_name,
             "insult-reference-id-list",

@@ -11,6 +11,7 @@ from django.http import HttpResponseForbidden
 from django.urls import include, path, re_path
 from django.views.decorators.cache import never_cache
 from django.views.decorators.csrf import csrf_exempt
+from django.views.generic.base import RedirectView
 from django_prometheus.exports import ExportToDjangoView
 from rest_framework.routers import DefaultRouter
 
@@ -103,7 +104,8 @@ urlpatterns = [
     path("ops-gateway/", admin.site.urls),
     path("api-auth/", include("rest_framework.urls")),
     path("metrics", metrics_view, name="prometheus-django-metrics"),
-    path("api/", include(API_URLS)),
+    # path("api/", include(API_URLS)),
+    re_path(r"^(?:v\d+\.\d+\.\d+/)?api/",include(API_URLS), name="api-urls"),
     path("auth/token/logout/", TokenDestroyView.as_view(), name="token_logout"),
     # Browser pages for Djoser's JSON password reset (link in the reset email).
     path(

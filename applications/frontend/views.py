@@ -30,7 +30,7 @@ from rest_framework.request import Request
 from rest_framework.response import Response
 
 from applications.API.errors import StandardErrorResponses
-from applications.API.models import Insult, InsultReview
+from applications.API.models import Insult
 from applications.API.serializers import InsultReviewSerializer
 from core.settings import Base
 
