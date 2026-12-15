@@ -12,8 +12,9 @@ Covers:
 from unittest.mock import MagicMock, patch
 
 from django.http import Http404
-from django.test import SimpleTestCase
+from django.test import RequestFactory, SimpleTestCase
 from drf_spectacular.utils import OpenApiResponse
+from loguru import logger
 from rest_framework import exceptions, serializers, status
 
 from applications.API.errors import (
@@ -454,6 +455,67 @@ class ExceptionHandlerLoggingTests(ExceptionHandlerTestCase):
         response = self.handle(Unavailable())
         self.assertEqual(response.status_code, 503)
         self.logger.error.assert_called_once()
+
+    def _log_406(self, **headers):
+        """Handle a 406 for a real request; return its log fields and message."""
+        self.context["request"] = RequestFactory().get("/api/insults/", **headers)
+        response = self.handle(exceptions.NotAcceptable())
+        self.assertEqual(response.status_code, 406)
+        self.logger.warning.assert_called_once()
+        (message,), fields = self.logger.warning.call_args
+        return fields, message.format(**fields)
+
+    def test_not_acceptable_logs_accept_and_user_agent(self):
+        fields, message = self._log_406(
+            HTTP_ACCEPT="application/xml", HTTP_USER_AGENT="curl/8.5.0"
+        )
+        self.assertEqual(fields["accept"], "application/xml")
+        self.assertEqual(fields["user_agent"], "curl/8.5.0")
+        self.assertIn("(Accept: 'application/xml', User-Agent: 'curl/8.5.0')", message)
+
+    def test_not_acceptable_distinguishes_empty_from_missing_header(self):
+        fields, message = self._log_406(HTTP_ACCEPT="")
+        self.assertEqual(fields["accept"], "")
+        self.assertIsNone(fields["user_agent"])
+        self.assertIn("(Accept: '', User-Agent: None)", message)
+
+    def test_not_acceptable_truncates_long_headers(self):
+        fields, message = self._log_406(
+            HTTP_ACCEPT="a" * 5000, HTTP_USER_AGENT="b" * 5000
+        )
+        self.assertEqual(fields["accept"], "a" * 256)
+        self.assertEqual(fields["user_agent"], "b" * 256)
+        self.assertNotIn("a" * 257, message)
+        self.assertNotIn("b" * 257, message)
+
+    def test_not_acceptable_without_request_still_logs(self):
+        self.handle(exceptions.NotAcceptable(), context={})
+        self.assertIsNone(self.logger.warning.call_args.kwargs["accept"])
+
+    def test_other_errors_do_not_log_headers(self):
+        self.handle(exceptions.NotFound())
+        fields = self.logger.warning.call_args.kwargs
+        self.assertNotIn("accept", fields)
+        self.assertNotIn("user_agent", fields)
+
+
+class ExceptionHandlerStructuredLogTests(SimpleTestCase):
+    def test_not_acceptable_headers_are_structured_fields(self):
+        """Uses the real logger: loguru copies keyword arguments into ``extra``."""
+        records = []
+        sink_id = logger.add(lambda message: records.append(message.record))
+        self.addCleanup(logger.remove, sink_id)
+        request = RequestFactory().get(
+            "/api/insults/", HTTP_ACCEPT="application/xml", HTTP_USER_AGENT="curl/8.5.0"
+        )
+
+        yo_momma_exception_handler(
+            exceptions.NotAcceptable(), {"view": FakeView(), "request": request}
+        )
+
+        (record,) = records
+        self.assertEqual(record["extra"]["accept"], "application/xml")
+        self.assertEqual(record["extra"]["user_agent"], "curl/8.5.0")
 
 
 class ExceptionHandlerMetricsTests(ExceptionHandlerTestCase):

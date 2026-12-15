@@ -37,7 +37,6 @@ from unittest.mock import MagicMock, patch
 from django.contrib.auth import get_user_model
 from django.db import IntegrityError
 from django.test import TestCase
-from django.utils import timezone
 
 from applications.API.models import (
     Base64DecoderException,

@@ -455,19 +455,15 @@ class Insult(
             **kwargs: Arbitrary keyword arguments.
         """
         # Automatically set theme from category to ensure consistency
-        if self.category_id and not self.theme_id:
-            self.theme = self.category.theme
-        elif (
-            # If both are set, ensure they match
-            self.category_id
-            and self.theme_id
-            and self.category.theme_id != self.theme_id
-        ):
-            logger.warning(
-                f"Insult theme mismatch detected for {self.reference_id or 'new insult'}. "
-                f"Automatically updating theme to match category's theme."
-            )
-            self.theme = self.category.theme
+        if self.category_id:
+            if not self.theme_id:
+                self.theme = self.category.theme
+            elif self.category.theme_id != self.theme_id:
+                logger.warning(
+                    f"Insult theme mismatch detected for {self.reference_id or 'new insult'}. "
+                    f"Automatically updating theme to match category's theme."
+                )
+                self.theme = self.category.theme
 
         super().save(*args, **kwargs)
 
@@ -512,12 +508,11 @@ class Insult(
                     # Detail lookups must enforce the same visibility boundary as
                     # the public manager; otherwise a reference ID exposes
                     # rejected, pending, flagged, or removed submissions.
-                    filters = {"pk": pk}
                     if active_only:
-                        filters["status"] = cls.STATUS.ACTIVE
-                    return cls.objects.get(**filters)
+                        return cls.objects.get(insult_id=pk, status=cls.STATUS.ACTIVE)
+                    return cls.objects.get(insult_id=pk)
                 except cls.DoesNotExist:
-                    logger.warning(f"Insult with PK {pk} does not exist.")
+                    logger.warning(f"Insult with Insult ID {pk} does not exist.")
                     return None
 
     def remove_insult(self):

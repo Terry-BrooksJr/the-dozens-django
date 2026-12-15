@@ -251,7 +251,15 @@ GRAPHQL_REQUESTS = [
 
 
 def resolve(schema: dict, node: dict) -> dict:
-    """Follow a $ref (or a single-entry allOf) to the component it names."""
+    """
+    Resolve a schema node to its underlying definition. Returns the node after unwrapping single-item compositions and schema references.
+    Args:
+        schema: The complete schema containing referenced definitions.
+        node: The schema node to resolve.
+
+    Returns:
+        The resolved schema node.
+    """
     if "allOf" in node and len(node["allOf"]) == 1:
         node = node["allOf"][0]
     while "$ref" in node:
@@ -260,15 +268,39 @@ def resolve(schema: dict, node: dict) -> dict:
 
 
 def accepts_token(operation: dict) -> bool:
+    """Determine whether an API operation can use token authentication. Returns whether the operation's security requirements include token authentication.
+    Args:
+    operation: The API operation whose authentication requirements are checked.
+
+    Returns:
+        True if the operation accepts token authentication; otherwise, False.
+    """
     return any("TokenAuth" in option for option in operation.get("security", []))
 
 
 def requires_token(operation: dict) -> bool:
+    """Determine whether an API operation requires token authentication. Returns whether the operation can only be accessed with a token.
+
+    Args:
+        operation: The API operation whose authentication requirements are checked.
+
+    Returns:
+        True if the operation requires token authentication; otherwise, False.
+    """
     # The schema lists {} among the options when a token is optional.
     return accepts_token(operation) and {} not in operation.get("security", [])
 
 
 def build_url(path: str, operation: dict) -> dict:
+    """Build a Postman-compatible URL for an API operation. Returns the URL structure with path variables and query parameters populated from the operation definition.
+
+    Args:
+        path: The API path used by the operation.
+        operation: The operation whose parameters are added to the URL.
+
+    Returns:
+        A Postman-compatible URL definition.
+    """
     segments = [
         f":{segment[1:-1]}" if segment.startswith("{") else segment
         for segment in path.strip("/").split("/")
@@ -307,8 +339,9 @@ def build_url(path: str, operation: dict) -> dict:
             )
     if query:
         url["query"] = query
-        enabled = [f"{q['key']}={q['value']}" for q in query if not q["disabled"]]
-        if enabled:
+        if enabled := [
+            f"{q['key']}={q['value']}" for q in query if not q["disabled"]
+        ]:
             url["raw"] += "?" + "&".join(enabled)
     if variables:
         url["variable"] = variables
@@ -316,6 +349,15 @@ def build_url(path: str, operation: dict) -> dict:
 
 
 def example_body(schema: dict, operation: dict) -> object | None:
+    """Build an example request body for an API operation. Returns a documented example or a representative body based on the operation's schema.
+
+    Args:
+        schema: The complete API schema used to resolve referenced definitions.
+        operation: The API operation whose request body is used.
+
+    Returns:
+        An example request body, or None if the operation does not accept JSON.
+    """
     content = (
         operation.get("requestBody", {}).get("content", {}).get("application/json")
     )
@@ -342,6 +384,17 @@ def example_body(schema: dict, operation: dict) -> object | None:
 
 
 def build_request(schema: dict, path: str, method: str, operation: dict) -> dict:
+    """Build a Postman request from an API operation. Returns the request with its URL, headers, body, authentication, and description configured for the operation.
+
+    Args:
+        schema: The complete API schema used to generate the request body.
+        path: The API path used by the operation.
+        method: The HTTP method used by the operation.
+        operation: The API operation used to configure the request.
+
+    Returns:
+        A Postman-compatible request definition.
+    """
     body = example_body(schema, operation)
     if body is None:
         body = EXTRA_BODIES.get((method, path))
@@ -375,39 +428,61 @@ def build_request(schema: dict, path: str, method: str, operation: dict) -> dict
 
 
 def saved_responses(operation: dict, request: dict) -> list[dict]:
+    """Create saved response examples for an API operation. Returns Postman-compatible responses for the documented JSON examples.
+
+    Args:
+        operation: The API operation whose responses are converted.
+        request: The request associated with the saved responses.
+
+    Returns:
+        A list of Postman-compatible response definitions.
+    """
     responses = []
     for code, response in operation.get("responses", {}).items():
         content = response.get("content", {}).get("application/json", {})
         examples = content.get("examples") or (
             {"Example": {"value": content["example"]}} if "example" in content else {}
         )
-        for key, example in examples.items():
-            if "value" not in example:
-                continue
-            responses.append(
-                {
-                    "name": example.get("summary")
-                    or re.sub(r"(?<!^)(?=[A-Z])", " ", key),
-                    "originalRequest": request,
-                    "status": response.get("description", ""),
-                    "code": int(code),
-                    "_postman_previewlanguage": "json",
-                    "header": [{"key": "Content-Type", "value": "application/json"}],
-                    "body": json.dumps(example["value"], indent=2, ensure_ascii=False),
-                }
-            )
+        responses.extend(
+            {
+                "name": example.get("summary")
+                or re.sub(r"(?<!^)(?=[A-Z])", " ", key),
+                "originalRequest": request,
+                "status": response.get("description", ""),
+                "code": int(code),
+                "_postman_previewlanguage": "json",
+                "header": [
+                    {"key": "Content-Type", "value": "application/json"}
+                ],
+                "body": json.dumps(
+                    example["value"], indent=2, ensure_ascii=False
+                ),
+            }
+            for key, example in examples.items()
+            if "value" in example
+        )
     return responses
 
 
 def build_item(schema: dict, path: str, method: str, operation: dict) -> dict:
+    """Build a Postman collection item for an API operation. Returns the request, saved responses, and any operation-specific scripts as one collection item.
+
+    Args:
+        schema: The complete API schema used to generate the request.
+        path: The API path used by the operation.
+        method: The HTTP method used by the operation.
+        operation: The API operation used to configure the item.
+
+    Returns:
+        A Postman-compatible collection item.
+    """
     request = build_request(schema, path, method, operation)
     item = {
         "name": operation.get("summary") or f"{method.upper()} {path}",
         "request": request,
         "response": saved_responses(operation, request),
     }
-    script = SCRIPTS.get((method, path))
-    if script:
+    if script := SCRIPTS.get((method, path)):
         item["event"] = [
             {"listen": "test", "script": {"type": "text/javascript", "exec": script}}
         ]
@@ -415,36 +490,51 @@ def build_item(schema: dict, path: str, method: str, operation: dict) -> dict:
 
 
 def graphql_items() -> list[dict]:
+    """Create Postman items for the available GraphQL requests. Returns each request with its query, variables, description, and collection settings configured.
+
+    Returns:
+        A list of Postman-compatible GraphQL request items.
+    """
     items = []
-    for name, description, query, variables in GRAPHQL_REQUESTS:
-        items.append(
-            {
-                "name": name,
-                "request": {
-                    "method": "POST",
-                    "header": [{"key": "Content-Type", "value": "application/json"}],
-                    "url": {
-                        "raw": "{{baseUrl}}/graphql/",
-                        "host": ["{{baseUrl}}"],
-                        "path": ["graphql", ""],
-                    },
-                    "body": {
-                        "mode": "graphql",
-                        "graphql": {
-                            "query": query,
-                            "variables": json.dumps(variables, indent=2),
-                        },
-                    },
-                    "auth": {"type": "noauth"},
-                    "description": description,
+    items.extend(
+        {
+            "name": name,
+            "request": {
+                "method": "POST",
+                "header": [
+                    {"key": "Content-Type", "value": "application/json"}
+                ],
+                "url": {
+                    "raw": "{{baseUrl}}/graphql/",
+                    "host": ["{{baseUrl}}"],
+                    "path": ["graphql", ""],
                 },
-                "response": [],
-            }
-        )
+                "body": {
+                    "mode": "graphql",
+                    "graphql": {
+                        "query": query,
+                        "variables": json.dumps(variables, indent=2),
+                    },
+                },
+                "auth": {"type": "noauth"},
+                "description": description,
+            },
+            "response": [],
+        }
+        for name, description, query, variables in GRAPHQL_REQUESTS
+    )
     return items
 
 
 def build_collection(schema: dict) -> dict:
+    """Build a complete Postman collection from the API schema. Returns a collection organized into API folders with requests, authentication, variables, and GraphQL items configured.
+
+    Args:
+        schema: The API schema used to generate the collection.
+
+    Returns:
+        A Postman-compatible collection definition.
+    """
     tag_descriptions = {
         tag["name"]: tag.get("description", "") for tag in schema.get("tags", [])
     }
@@ -505,6 +595,14 @@ def build_collection(schema: dict) -> dict:
 
 
 def main() -> None:
+    """Build the Postman collection file from the API schema. Reports the number of generated requests after writing the collection.
+
+    Args:
+        None.
+
+    Returns:
+        None.
+    """
     schema = yaml.safe_load(SCHEMA.read_text())
     collection = build_collection(schema)
     OUTPUT.parent.mkdir(parents=True, exist_ok=True)

@@ -13,8 +13,12 @@ import time
 import warnings
 from pathlib import Path
 
-from configurations import Configuration, values
-from github import Github
+from configurations import (
+    Configuration,
+    values,
+)
+from github import Auth, Github
+from github.Repository import Repository
 from loguru import logger
 
 from common.helpers import (
@@ -27,11 +31,27 @@ from common.helpers import (
 from common.loki import install_loki_sink
 
 BASE_DIR = values.PathValue(Path(__file__).resolve().parent.parent, environ=False)
-
+API_VERSION = values.Value(environ=True, environ_prefix=None, environ_name="API_VERSION")
 IGNORED_INSULT_CATEGORIES = values.ListValue(["TEST", "X"], environ=False)
 INSULT_REFERENCE_ID_PREFIX_OPTIONS = values.ListValue(
     ["GIGGLE", "CHUCKLE", "SNORT", "SNICKER", "CACKLE"], environ=False
 )
+_GITHUB_API_OWNER = values.Value(
+    environ=True, environ_prefix=None, environ_name="GITHUB_REPOSITORY_OWNER"
+)
+_GITHUB_API_REPO = values.Value(
+    environ=True, environ_prefix=None, environ_name="GITHUB_REPOSITORY_NAME"
+)
+_GITHUB_PRIVATE_KEY = values.SecretValue(
+    environ=True, environ_prefix=None, environ_name="GITHUB_APP_PRIVATE_KEY"
+)
+_GITHUB_INSTALLATION_ID = values.IntegerValue(
+    environ=True, environ_prefix=None, environ_name="GITHIUB_INSTALLATION_ID"
+)
+_GITHUB_APP_ID = values.IntegerValue(
+    environ=True, environ_prefix=None, environ_name="GITHIUB_APP_ID"
+)
+
 
 
 # ---------------------------------------------------------------------------
@@ -128,6 +148,13 @@ _REST_FRAMEWORK_COMMON = {
     ],
     "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
     "EXCEPTION_HANDLER": "applications.API.errors.yo_momma_exception_handler",
+    "DEFAULT_VERSIONING_CLASS": (
+    "rest_framework.versioning.URLPathVersioning"
+    ),
+    "DEFAULT_VERSION": API_VERSION,
+    "ALLOWED_VERSIONS": values.ListValue(environ=True, environ_prefix=None, environ_name="ALLOWED_API_VERSIONS"
+),
+    "VERSION_PARAM": "version",
 }
 
 _REST_FRAMEWORK_DEV = {
@@ -197,26 +224,16 @@ class Base(Configuration):
     SITE_ID = values.PositiveIntegerValue(
         environ=True, environ_prefix=None, environ_name="SITE_ID"
     )
-    GITHUB_API_OWNER = values.Value("terry-brooks-lrn", environ=False)
-    GITHUB_API_REPO = values.Value("the-dozens-django", environ=False)
-    GITHUB_API_TOKEN = values.SecretValue(
-        environ=True,
-        environ_prefix=None,
-        environ_name="GITHUB_ACCESS_TOKEN",
-    )
-
+    
+  
     @classmethod
-    def get_github_api(cls):
-        """Return a PyGithub `Repository` handle for this project's GitHub repo.
-
-        Authenticates with `GITHUB_API_TOKEN` and looks up
-        `GITHUB_API_OWNER/GITHUB_API_REPO`.
-
-        Returns:
-            github.Repository.Repository: The repo object for further API calls.
-        """
-        g = Github(cls.GITHUB_API_TOKEN)
-        return g.get_repo(f"{cls.GITHUB_API_OWNER}/{cls.GITHUB_API_REPO}")
+    def get_github_api(cls) -> Repository:
+       app_auth = Auth.AppAuth(
+            app_id=_GITHUB_APP_ID, # type: ignore
+            private_key=_GITHUB_PRIVATE_KEY, # type: ignore
+        )
+       installation_auth = app_auth.get_installation_auth(installation_id=int(_GITHUB_INSTALLATION_ID)) # type: ignore
+       return Github(auth=installation_auth).get_repo(f"{_GITHUB_API_OWNER}/{_GITHUB_API_REPO}")
 
     # Secret token that Prometheus must send as "Authorization: Bearer <token>"
     # when scraping /metrics.  Set METRICS_SCRAPE_TOKEN in Doppler; when unset,
@@ -334,7 +351,7 @@ class Base(Configuration):
         setup/teardown that needs to simulate an already-configured process
         or reset the guard between tests.
         """
-        Base._logging_configured = bool(value)
+        Base._logging_configured = value
 
     @classmethod
     def configure_logging_common(cls) -> bool:
@@ -960,7 +977,7 @@ class Base(Configuration):
             # model admin to link to (Permissions checked against model)
             {"model": "auth.User"},
             # App with dropdown menu to all its models pages (Permissions checked against models)
-            {"name": "Observability", "url": "/admin/observability/"},
+            {"name": "Observability", "url": "admin-grafana-dashboard"},
         ],
         #############
         # User Menu #

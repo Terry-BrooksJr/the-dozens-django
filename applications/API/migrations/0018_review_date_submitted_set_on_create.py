@@ -29,13 +29,13 @@ def backfill_date_submitted_from_history(apps, schema_editor):
 class Migration(migrations.Migration):
 
     dependencies = [
-        ('API', '0017_historicalinsult_historicalinsultreview'),
+        ("API", "0017_historicalinsult_historicalinsultreview"),
     ]
 
     operations = [
         migrations.AlterField(
-            model_name='insultreview',
-            name='date_submitted',
+            model_name="insultreview",
+            name="date_submitted",
             field=models.DateField(auto_now_add=True),
         ),
         migrations.RunPython(

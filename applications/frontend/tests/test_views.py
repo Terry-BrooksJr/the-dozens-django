@@ -82,9 +82,7 @@ class TestPasswordResetPageView(SimpleTestCase):
         """The emailed link renders the new-password form with its uid/token."""
         resp = self.client.get("/password/reset/confirm/MQ/abc-123/")
         self.assertEqual(resp.status_code, 200)
-        self.assertContains(
-            resp, 'data-endpoint="/auth/users/reset_password_confirm/"'
-        )
+        self.assertContains(resp, 'data-endpoint="/auth/users/reset_password_confirm/"')
         self.assertContains(resp, 'data-uid="MQ"')
         self.assertContains(resp, 'data-token="abc-123"')
         self.assertContains(resp, 'name="new_password"')
