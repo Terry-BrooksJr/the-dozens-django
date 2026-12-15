@@ -468,6 +468,15 @@ YO_MOMMA_OVERRIDES: dict[int, dict[str, str]] = {
     ],
 }
 
+# Clients control these headers, so cap how much of one can reach the logs.
+_MAX_LOGGED_HEADER_LENGTH = 256
+
+
+def _header_for_log(request: Any, name: str) -> str | None:
+    """Return a request header cut to a loggable length; ``None`` if not sent."""
+    value = getattr(request, "headers", {}).get(name)
+    return None if value is None else value[:_MAX_LOGGED_HEADER_LENGTH]
+
 
 def yo_momma_exception_handler(exc: Exception, context: dict[str, Any]) -> Response:
     """
@@ -477,6 +486,7 @@ def yo_momma_exception_handler(exc: Exception, context: dict[str, Any]) -> Respo
     - Normalizes the response body shape into {detail, code, status_code, ...}.
     - Injects Yo Momma–style messages for selected HTTP status codes.
     - Uses ERROR_TEMPLATES as the single source of truth for detail/code pairs.
+    - Logs the Accept and User-Agent headers on 406s, to show what was asked for.
     """
 
     # Let DRF do its default handling (validation, auth, etc.)
@@ -535,6 +545,14 @@ def yo_momma_exception_handler(exc: Exception, context: dict[str, Any]) -> Respo
         "exc_type": type(exc).__name__,
         "raw_detail": data,
     }
+    log_message = (
+        "API Error {status_code} in {view} [{method} {path}]: {exc_type} - {raw_detail}"
+    )
+    if status_code == status.HTTP_406_NOT_ACCEPTABLE:
+        log_context["accept"] = _header_for_log(request, "Accept")
+        log_context["user_agent"] = _header_for_log(request, "User-Agent")
+        # !r keeps an empty header visible, as ''.
+        log_message += " (Accept: {accept!r}, User-Agent: {user_agent!r})"
 
     # Yo Momma overlays for specific status codes
     if status_code in YO_MOMMA_OVERRIDES:
@@ -575,15 +593,9 @@ def yo_momma_exception_handler(exc: Exception, context: dict[str, Any]) -> Respo
 
     # Log the error with full context at the appropriate level
     if status_code >= 500:
-        logger.error(
-            "API Error {status_code} in {view} [{method} {path}]: {exc_type} - {raw_detail}",
-            **log_context,
-        )
+        logger.error(log_message, **log_context)
     elif status_code >= 400:
-        logger.warning(
-            "API Error {status_code} in {view} [{method} {path}]: {exc_type} - {raw_detail}",
-            **log_context,
-        )
+        logger.warning(log_message, **log_context)
 
     metrics.record_api_error(
         view=log_context["view"], status=status_code, code=payload.get("code")
