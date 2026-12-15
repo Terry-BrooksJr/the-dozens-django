@@ -14,6 +14,7 @@ from unittest.mock import MagicMock, patch
 from django.http import Http404
 from django.test import RequestFactory, SimpleTestCase
 from drf_spectacular.utils import OpenApiResponse
+from loguru import logger
 from rest_framework import exceptions, serializers, status
 
 from applications.API.errors import (
@@ -479,9 +480,13 @@ class ExceptionHandlerLoggingTests(ExceptionHandlerTestCase):
         self.assertIn("(Accept: '', User-Agent: None)", message)
 
     def test_not_acceptable_truncates_long_headers(self):
-        fields, _ = self._log_406(HTTP_ACCEPT="a" * 5000, HTTP_USER_AGENT="b" * 5000)
+        fields, message = self._log_406(
+            HTTP_ACCEPT="a" * 5000, HTTP_USER_AGENT="b" * 5000
+        )
         self.assertEqual(fields["accept"], "a" * 256)
         self.assertEqual(fields["user_agent"], "b" * 256)
+        self.assertNotIn("a" * 257, message)
+        self.assertNotIn("b" * 257, message)
 
     def test_not_acceptable_without_request_still_logs(self):
         self.handle(exceptions.NotAcceptable(), context={})
@@ -492,6 +497,25 @@ class ExceptionHandlerLoggingTests(ExceptionHandlerTestCase):
         fields = self.logger.warning.call_args.kwargs
         self.assertNotIn("accept", fields)
         self.assertNotIn("user_agent", fields)
+
+
+class ExceptionHandlerStructuredLogTests(SimpleTestCase):
+    def test_not_acceptable_headers_are_structured_fields(self):
+        """Uses the real logger: loguru copies keyword arguments into ``extra``."""
+        records = []
+        sink_id = logger.add(lambda message: records.append(message.record))
+        self.addCleanup(logger.remove, sink_id)
+        request = RequestFactory().get(
+            "/api/insults/", HTTP_ACCEPT="application/xml", HTTP_USER_AGENT="curl/8.5.0"
+        )
+
+        yo_momma_exception_handler(
+            exceptions.NotAcceptable(), {"view": FakeView(), "request": request}
+        )
+
+        (record,) = records
+        self.assertEqual(record["extra"]["accept"], "application/xml")
+        self.assertEqual(record["extra"]["user_agent"], "curl/8.5.0")
 
 
 class ExceptionHandlerMetricsTests(ExceptionHandlerTestCase):
