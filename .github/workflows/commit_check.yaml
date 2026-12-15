@@ -92,6 +92,7 @@ jobs:
             export DOPPLER_TOKEN=
             export SECRET_KEY=ci-only-django-secret-key SITE_ID=1 CACHE_TTL=300
             export GITHUB_ACCESS_TOKEN=ci-unused
+            export GITHUB_APP_PRIVATE_KEY=ci-unused
             export RECAPTCHA_PRIVATE_KEY=ci-unused RECAPTCHA_PUBLIC_KEY=ci-unused
             export S3_OBJECT_STORAGE_KEY=ci-unused S3_OBJECT_STORAGE_SECRET=ci-unused
             export S3_OBJECT_STORAGE_BUCKET_NAME=ci-unused S3_REGION_NAME=us-east-1
@@ -239,6 +240,7 @@ jobs:
             --env CACHE_TTL=60 \
             --env USE_REDIS_CACHE=false \
             --env GITHUB_ACCESS_TOKEN=ci-placeholder \
+            --env GITHUB_APP_PRIVATE_KEY=ci-placeholder \
             --env RECAPTCHA_PRIVATE_KEY=ci-placeholder \
             --env RECAPTCHA_PUBLIC_KEY=ci-placeholder \
             --env S3_OBJECT_STORAGE_KEY=ci-placeholder \
