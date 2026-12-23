@@ -144,7 +144,7 @@ rich==15.0.0
 ruff==0.16.9
 sqlglot==30.19.0
     # via kolo
-sqlparse==0.6.0
+sqlparse==0.6.1
     # via
     #   django
     #   django-debug-toolbar
